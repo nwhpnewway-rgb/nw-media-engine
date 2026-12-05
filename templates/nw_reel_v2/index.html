@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
-  <title>NEWWAY Logistics — Reel v2 (data-driven)</title>
+  <title>NEWWAY Logistics — Broadcast v3.0 Reels Engine</title>
   <link rel="stylesheet" href="assets/fonts/fonts.css" />
   <script src="assets/vendor_gsap.min.js"></script>
   <style>
@@ -11,26 +11,111 @@
       --orange: #ff6b1a; --orange-bright: #ff8c42; --amber: #fbbf24;
       --emerald: #10b981; --emerald-bright: #34d399; --sky: #38bdf8; --rose: #fb7185;
       --ink: #f8fafc; --ink-dim: #cbd5e1; --ink-mute: #94a3b8;
-      --card: rgba(8, 20, 33, 0.78); --card-strong: rgba(6, 15, 26, 0.9);
-      --line: rgba(148, 163, 184, 0.22);
+      --card: rgba(7, 18, 30, 0.84); --card-strong: rgba(5, 13, 23, 0.94);
+      --line: rgba(148, 163, 184, 0.24);
+      --theme-glow: rgba(255, 107, 26, 0.26);
+      --theme-pill-bg: rgba(255, 107, 26, 0.20);
+      --theme-pill-border: rgba(255, 107, 26, 0.58);
+      --theme-kicker-ink: #ffd8be;
+      --pulse-rgb: 255, 140, 66;
+      --pulse-accent: #ff8c42;
+      --bg-darken: 0.58;
+      --pulse: 0.5;
       --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
+    /* ---------- Dimension 2: 4 Dynamic Sub-Themes ---------- */
+    #root[data-theme="breaking_red"] {
+      --orange: #ff2e4c; --orange-bright: #ff637d; --amber: #fbbf24;
+      --theme-glow: rgba(255, 46, 76, 0.30);
+      --theme-pill-bg: rgba(255, 46, 76, 0.22);
+      --theme-pill-border: rgba(255, 99, 125, 0.68);
+      --theme-kicker-ink: #fecdd3;
+      --pulse-rgb: 255, 99, 125;
+      --pulse-accent: #ff637d;
+    }
+    #root[data-theme="macro_gold"] {
+      --orange: #f59e0b; --orange-bright: #fbbf24; --amber: #fde047;
+      --theme-glow: rgba(245, 158, 11, 0.28);
+      --theme-pill-bg: rgba(245, 158, 11, 0.22);
+      --theme-pill-border: rgba(251, 191, 36, 0.68);
+      --theme-kicker-ink: #fef08a;
+      --pulse-rgb: 251, 191, 36;
+      --pulse-accent: #fbbf24;
+    }
+    #root[data-theme="emerald_growth"] {
+      --orange: #10b981; --orange-bright: #34d399; --amber: #38bdf8;
+      --theme-glow: rgba(16, 185, 129, 0.28);
+      --theme-pill-bg: rgba(16, 185, 129, 0.22);
+      --theme-pill-border: rgba(52, 211, 153, 0.68);
+      --theme-kicker-ink: #a7f3d0;
+      --pulse-rgb: 52, 211, 153;
+      --pulse-accent: #34d399;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 1080px; height: 1920px; background: #03070b; overflow: hidden; }
     body { font-family: var(--font-sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
     #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #050d14; }
 
-    /* ---------- Background: logistics photos with Ken Burns ---------- */
+    /* ---------- Dimension 1: Multi-Media Background (HD Motion Video B-Roll + Dark Scrim) ---------- */
+    #bgs { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
     .bg { position: absolute; inset: -60px; opacity: 0; will-change: transform, opacity; }
-    .bg img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1.05) contrast(1.05); }
-    .shade { position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    .bg.is-video { inset: 0; will-change: opacity; }
+    .bg img, .bg video { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(1.08) contrast(1.06); }
+    .shade {
+      position: absolute; inset: 0; pointer-events: none; z-index: 2;
       background:
-        linear-gradient(180deg, rgba(3,9,15,0.82) 0%, rgba(3,9,15,0.38) 22%, rgba(3,9,15,0.45) 55%, rgba(3,9,15,0.92) 80%, rgba(3,9,15,0.97) 100%),
-        radial-gradient(ellipse at 80% 0%, rgba(255,107,26,0.22), transparent 55%); }
-    .grain { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .5;
-      background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+        linear-gradient(180deg,
+          rgba(3, 9, 15, calc(var(--bg-darken, 0.58) + 0.24)) 0%,
+          rgba(3, 9, 15, calc(var(--bg-darken, 0.58) - 0.14)) 20%,
+          rgba(3, 9, 15, calc(var(--bg-darken, 0.58) - 0.06)) 56%,
+          rgba(3, 9, 15, calc(var(--bg-darken, 0.58) + 0.30)) 80%,
+          rgba(3, 9, 15, 0.96) 100%),
+        radial-gradient(ellipse at 80% 0%, var(--theme-glow), transparent 58%);
+    }
+    .grain { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .45;
+      background-image: linear-gradient(rgba(255,255,255,.024) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.024) 1px, transparent 1px);
       background-size: 64px 64px; }
+
+    /* Split-Screen Media Viewport inside Slide */
+    .slide:has(.split-viewport) { justify-content: flex-start; padding-top: 8px; gap: 18px; }
+    .split-viewport {
+      position: relative; width: 100%; height: 160px; border-radius: 22px; overflow: hidden;
+      border: 2px solid var(--theme-pill-border); box-shadow: 0 22px 55px rgba(0,0,0,.6); flex-shrink: 0;
+    }
+    .split-viewport img, .split-viewport video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .split-viewport::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(3,9,15,0.10) 0%, rgba(3,9,15,0.68) 100%);
+    }
+    .split-badge {
+      position: absolute; bottom: 18px; left: 22px; right: 22px; z-index: 3;
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-mono); font-weight: 700; font-size: 23px; color: #fff;
+    }
+    .split-badge span { background: rgba(6,15,26,.86); border: 1px solid var(--theme-pill-border); padding: 8px 18px; border-radius: 999px; }
+
+    /* ---------- Broadcast v3.1: Clean Steady Color Highlight (Zero Bounce, Monotonic Single-Pass) ---------- */
+    .focus-pulse, .focus-active {
+      border-color: var(--pulse-accent) !important;
+      background: linear-gradient(90deg,
+        rgba(var(--pulse-rgb), 0.26),
+        rgba(var(--pulse-rgb), 0.11),
+        rgba(7, 18, 30, 0.90)) !important;
+      box-shadow:
+        0 0 22px rgba(var(--pulse-rgb), 0.34),
+        inset 8px 0 0 var(--pulse-accent) !important;
+      z-index: 5;
+      position: relative;
+    }
+    .chip.focus-pulse, .chip.focus-active {
+      background: rgba(var(--pulse-rgb), 0.28) !important;
+      border-color: var(--pulse-accent) !important;
+      box-shadow: 0 0 18px rgba(var(--pulse-rgb), 0.36) !important;
+      border-width: 2.5px !important;
+    }
+    .dim-sibling { filter: brightness(0.76) saturate(0.84); }
 
     /* ---------- Header ---------- */
     .header { position: absolute; top: 64px; left: 64px; right: 64px; height: 72px; z-index: 20;
@@ -38,99 +123,230 @@
     .header img { height: 60px; width: auto; }
     .header-right { display: flex; gap: 14px; align-items: center; }
     .pill { font-family: var(--font-mono); font-weight: 700; font-size: 22px; letter-spacing: .04em;
-      padding: 10px 18px; border-radius: 999px; background: rgba(6,15,26,.72); border: 1px solid var(--line); color: var(--ink-dim); }
-    .pill .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); margin-right: 10px; vertical-align: middle; }
-    .pill.counter { color: var(--emerald-bright); border-color: rgba(52,211,153,.4); }
+      padding: 10px 18px; border-radius: 999px; background: rgba(6,15,26,.78); border: 1px solid var(--line); color: var(--ink-dim); }
+    .pill .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--orange); margin-right: 10px; vertical-align: middle;
+      box-shadow: 0 0 calc(8px + 10px * var(--pulse, 0.5)) var(--orange); opacity: calc(0.65 + 0.35 * var(--pulse, 0.5)); }
 
-    /* ---------- Slides ---------- */
-    .slide { position: absolute; left: 64px; right: 64px; top: 200px; height: 1300px; z-index: 10;
-      display: flex; flex-direction: column; justify-content: center; gap: 30px; opacity: 0; }
-    .slide.top { justify-content: flex-start; padding-top: 40px; }
+    /* ---------- Slides (Broadcast Safe Zones) ---------- */
+    .slide { position: absolute; left: 64px; right: 64px; top: 158px; height: 1285px; z-index: 10;
+      display: flex; flex-direction: column; justify-content: center; gap: 16px; opacity: 0; }
+    .slide.top { justify-content: flex-start; padding-top: 28px; }
     .kicker { align-self: flex-start; font-family: var(--font-mono); font-weight: 700; font-size: 26px; letter-spacing: .08em;
-      text-transform: uppercase; color: #ffd8be; padding: 12px 22px; border-radius: 999px;
-      background: rgba(255,107,26,.18); border: 1.5px solid rgba(255,107,26,.55); }
-    .headline { font-weight: 900; font-size: 96px; line-height: 1.04; letter-spacing: -.02em; text-shadow: 0 6px 30px rgba(0,0,0,.55); }
-    .headline.md { font-size: 78px; }
-    .headline:not(.md) { text-transform: uppercase; line-height: 1.2; }
-    .headline:not(.md) .hl { padding-top: .12em; }
+      text-transform: uppercase; color: var(--theme-kicker-ink); padding: 11px 22px; border-radius: 999px;
+      background: var(--theme-pill-bg); border: 1.5px solid var(--theme-pill-border); }
+    .headline { display: flex; flex-direction: column; gap: 6px; width: 100%; font-weight: 900; font-size: 94px; line-height: 1.18; letter-spacing: -.02em; text-shadow: 0 6px 30px rgba(0,0,0,.65); }
+    .headline.md { font-size: 74px; line-height: 1.18; gap: 4px; }
+    .headline:not(.md) { text-transform: uppercase; }
+    .headline .hline, .h1line { display: block; width: 100%; white-space: nowrap; overflow: hidden; padding-block: 0.06em; }
     .hl { background: linear-gradient(90deg, var(--orange-bright) 0%, var(--orange) 45%, var(--amber) 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
       -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-    .sub { font-weight: 600; font-size: 40px; line-height: 1.35; color: var(--ink-dim); text-shadow: 0 3px 16px rgba(0,0,0,.6); }
+    .sub { font-weight: 600; font-size: 40px; line-height: 1.35; color: var(--ink-dim); text-shadow: 0 3px 16px rgba(0,0,0,.65); text-wrap: balance; }
     .chips { display: flex; flex-wrap: wrap; gap: 18px; }
-    .chips .chip { font-size: 52px; padding: 22px 32px; gap: 18px; }
-    .chips .chip .trend { font-size: 40px; padding: 8px 18px; }
-    .h1line { white-space: nowrap; display: inline-block; }
+    .chips .chip { font-size: 50px; padding: 20px 30px; gap: 16px; }
+    .chips .chip .trend { font-size: 38px; padding: 8px 18px; }
     .chip { display: flex; align-items: center; gap: 14px; font-weight: 800; font-size: 40px; padding: 18px 28px; border-radius: 22px;
-      background: var(--card); border: 1.5px solid var(--line); backdrop-filter: blur(10px); }
-    .trend { font-family: var(--font-mono); font-weight: 700; font-size: 30px; padding: 6px 14px; border-radius: 12px; }
-    .trend.flat { color: var(--sky); background: rgba(56,189,248,.14); }
-    .trend.up { color: var(--rose); background: rgba(251,113,133,.16); }
-    .trend.down { color: var(--emerald-bright); background: rgba(52,211,153,.16); }
+      background: var(--card); border: 2px solid var(--line); backdrop-filter: blur(10px); text-wrap: balance; }
+    .trend { display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-weight: 700; font-size: 28px; padding: 6px 14px; border-radius: 12px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .trend.flat { color: var(--sky); background: rgba(56,189,248,.16); }
+    .trend.up { color: var(--rose); background: rgba(251,113,133,.18); }
+    .trend.down { color: var(--emerald-bright); background: rgba(52,211,153,.18); }
 
-    .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 30px; padding: 34px 38px; backdrop-filter: blur(14px);
-      box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+    .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 28px; padding: 30px 34px; backdrop-filter: blur(14px);
+      box-shadow: 0 24px 60px rgba(0,0,0,.48); }
     .badge-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .badge-label { font-family: var(--font-mono); font-size: 26px; color: var(--ink-mute); letter-spacing: .06em; text-transform: uppercase; }
-    .badge-value { font-weight: 900; font-size: 52px; color: var(--sky); }
-    .bullets { display: flex; flex-direction: column; gap: 22px; }
-    .bullet { display: flex; gap: 24px; align-items: flex-start; font-weight: 700; font-size: 40px; line-height: 1.32; }
-    .bullet .ico { flex: 0 0 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; font-size: 34px;
-      background: rgba(255,107,26,.16); border: 1.5px solid rgba(255,107,26,.45); }
-    .bullet small { display: block; font-weight: 500; font-size: 30px; color: var(--ink-mute); margin-top: 6px; }
+    .badge-label { font-family: var(--font-mono); font-size: 25px; color: var(--ink-mute); letter-spacing: .06em; text-transform: uppercase; min-width: 0; }
+    .badge-value { display: inline-block; font-weight: 900; font-size: 48px; color: var(--sky); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
-    /* price table */
+    /* ---------- Bullets + Part-Synced Highlight & Polymorphic Layouts ---------- */
+    .bullets { display: flex; flex-direction: column; gap: 20px; }
+    .bullet { display: flex; gap: 22px; align-items: flex-start; font-weight: 700; font-size: 39px; line-height: 1.32;
+      padding: 16px 20px; border-radius: 22px; border: 2px solid transparent; }
+    .bullet > div { text-wrap: balance; }
+    .bullet.lit { background: rgba(255,255,255,.05); border-color: var(--theme-pill-border); box-shadow: inset 6px 0 0 var(--orange-bright); }
+    .bullet .ico { flex: 0 0 62px; height: 62px; border-radius: 18px; display: grid; place-items: center; font-size: 32px;
+      background: var(--theme-pill-bg); border: 1.5px solid var(--theme-pill-border); }
+    .bullet small { display: block; font-weight: 500; font-size: 29px; color: var(--ink-mute); margin-top: 6px; text-wrap: balance; }
+    .bullets.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .bullets.grid-2 .bullet { flex-direction: column; background: rgba(255,255,255,.04); border: 2px solid var(--line); padding: 24px; }
+
+    /* ---------- Price Table + Brand Bag Showcase (v3.0) ---------- */
     .ptable { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
-    .ptable .phead { display: flex; justify-content: space-between; align-items: baseline; padding: 26px 34px;
-      background: linear-gradient(90deg, rgba(255,107,26,.25), rgba(255,107,26,.05)); border-bottom: 1.5px solid var(--line); }
-    .ptable .phead b { font-weight: 800; font-size: 34px; }
-    .ptable .phead span { font-family: var(--font-mono); font-size: 24px; color: var(--ink-mute); }
-    .prow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 22px; padding: 26px 34px; border-bottom: 1px solid var(--line); }
+    .ptable .phead { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 22px 30px;
+      background: linear-gradient(90deg, var(--theme-pill-bg), rgba(255,107,26,.04)); border-bottom: 1.5px solid var(--line); }
+    .ptable .phead b { font-weight: 800; font-size: 32px; min-width: 0; }
+    .ptable .phead span { font-family: var(--font-mono); font-size: 23px; color: var(--ink-mute); white-space: nowrap; flex-shrink: 0; }
+    .prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 22px 28px;
+      border-bottom: 1px solid var(--line); border-left: 6px solid transparent; }
     .prow:last-child { border-bottom: 0; }
-    .prow .pname { font-weight: 800; font-size: 40px; line-height: 1.15; }
-    .prow .pname small { display: block; font-weight: 600; font-size: 26px; color: var(--ink-mute); margin-top: 4px; }
-    .prow .pval { font-family: var(--font-mono); font-weight: 700; font-size: 40px; color: #fff; white-space: nowrap; }
-    .prow.lit { background: rgba(255,107,26,.12); }
+    .ptable.has-thumbs .prow { grid-template-columns: 88px minmax(0, 1fr) auto; gap: 18px; padding: 15px 24px; }
+    .pthumb {
+      width: 82px; height: 98px; border-radius: 14px; background: rgba(255, 255, 255, 0.96);
+      padding: 5px; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.45);
+      overflow: hidden; flex-shrink: 0;
+    }
+    .pthumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .prow.focus-pulse .pthumb, .prow.focus-active .pthumb {
+      border: 3px solid var(--pulse-accent);
+      box-shadow: 0 0 14px rgba(var(--pulse-rgb), 0.45);
+    }
+    .prow .pname { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .prow .pname-main { display: block; width: 100%; font-weight: 800; font-size: 35px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+    .prow .pname-note { display: block; width: 100%; font-weight: 600; font-size: 23px; line-height: 1.24; color: var(--ink-mute); white-space: nowrap; overflow: hidden; }
+    .prow-right { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    .prow .pval { display: inline-block; font-family: var(--font-mono); font-weight: 700; font-size: 36px; color: #fff; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .prow.lit { background: linear-gradient(90deg, var(--theme-pill-bg), rgba(16,185,129,.10)); border-left-color: var(--orange-bright); }
 
-    /* stats */
-    .stats { display: flex; flex-direction: column; gap: 24px; }
-    .stat { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; }
-    .stat .slabel { font-weight: 800; font-size: 44px; }
-    .stat .slabel small { display: block; font-family: var(--font-mono); font-weight: 600; font-size: 24px; color: var(--ink-mute); margin-top: 6px; }
-    .stat .sval { text-align: right; }
-    .stat .sval b { font-family: var(--font-mono); font-weight: 700; font-size: 84px; line-height: 1; }
-    .stat .sval i { font-style: normal; display: block; font-family: var(--font-mono); font-size: 26px; color: var(--ink-mute); }
-    .stat .delta { font-family: var(--font-mono); font-weight: 700; font-size: 34px; padding: 8px 16px; border-radius: 14px; margin-left: 18px; }
+    /* Live Product Spotlight Card beneath Price Table (steady, zero bounce) */
+    .bag-spotlight {
+      display: grid; grid-template-columns: 148px minmax(0, 1fr) auto; align-items: center; gap: 24px;
+      padding: 18px 28px; border-radius: 26px;
+      background: linear-gradient(125deg, rgba(8, 26, 40, 0.92), rgba(5, 16, 28, 0.95));
+      border: 2.5px solid var(--pulse-accent);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--pulse-rgb), 0.25);
+    }
+    .bs-img-wrap {
+      width: 144px; height: 164px; border-radius: 20px; background: #ffffff; padding: 8px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.55); border: 2px solid var(--pulse-accent);
+    }
+    .bs-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .bs-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .bs-kicker {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono); font-weight: 700; font-size: 21px; letter-spacing: .06em;
+      color: var(--amber); text-transform: uppercase; margin-bottom: 4px;
+    }
+    .bs-dot {
+      width: 11px; height: 11px; border-radius: 50%; background: var(--pulse-accent);
+      box-shadow: 0 0 12px var(--pulse-accent); opacity: calc(0.45 + 0.55 * var(--pulse, 0.5));
+    }
+    .bs-name { display: block; width: 100%; font-weight: 900; font-size: 38px; color: #fff; line-height: 1.18; white-space: nowrap; overflow: hidden; }
+    .bs-sub { display: block; width: 100%; font-weight: 600; font-size: 25px; color: var(--ink-dim); line-height: 1.24; white-space: nowrap; overflow: hidden; }
+    .bs-price-box { text-align: right; flex-shrink: 0; }
+    .bs-price { display: inline-block; font-family: var(--font-mono); font-weight: 900; font-size: 46px; color: var(--pulse-accent); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .bs-unit { font-family: var(--font-mono); font-size: 21px; color: var(--ink-mute); margin-top: 6px; white-space: nowrap; }
 
-    /* steps */
+    /* ---------- Dimension 3A: 3D Glass Press Cutout + Animated Highlighter Sweep ---------- */
+    .press-wrap { perspective: 1200px; width: 100%; }
+    .press-card {
+      background: linear-gradient(145deg, rgba(12, 26, 42, 0.93), rgba(6, 15, 26, 0.89));
+      border: 1.5px solid var(--theme-pill-border);
+      border-radius: 30px; padding: 32px 36px; backdrop-filter: blur(18px);
+      box-shadow: 0 28px 70px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.14);
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .press-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+    .press-pub { display: flex; align-items: center; gap: 12px; font-family: var(--font-mono); font-weight: 700; font-size: 25px; color: var(--orange-bright); text-transform: uppercase; letter-spacing: .05em; }
+    .press-pub::before { content: '📰'; font-size: 26px; }
+    .press-date { font-family: var(--font-mono); font-size: 23px; color: var(--ink-mute); background: rgba(255,255,255,.06); padding: 6px 16px; border-radius: 999px; }
+    .press-title { font-weight: 800; font-size: 40px; line-height: 1.28; color: #fff; text-wrap: balance; }
+    .press-quote {
+      position: relative; overflow: hidden;
+      font-weight: 700; font-size: 34px; line-height: 1.40; color: #fef08a;
+      background: rgba(251, 191, 36, 0.12);
+      border-left: 6px solid var(--amber);
+      padding: 18px 24px; border-radius: 0 18px 18px 0; text-wrap: balance;
+    }
+    .press-quote::before {
+      content: ''; position: absolute; inset: 0; width: 35%;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.28), rgba(255, 107, 26, 0.18));
+      pointer-events: none;
+    }
+    .press-quote.sweep-on::before { width: 100%; }
+
+    /* ---------- Dimension 3B: Versus Card (2-Column Head-to-Head Comparison) ---------- */
+    .vs-wrap { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .vs-col { border-radius: 28px; padding: 28px 26px; backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 16px;
+      background: var(--card); border: 2px solid var(--line); }
+    .vs-col.left { border-color: rgba(251,113,133,.55); background: rgba(38,14,22,.86); }
+    .vs-col.right { border-color: rgba(52,211,153,.55); background: rgba(8,30,26,.86); }
+    .vs-col.lit { box-shadow: 0 0 36px var(--theme-glow); transform: translateY(-4px); }
+    .vs-col h3 { font-family: var(--font-mono); font-weight: 800; font-size: 30px; text-transform: uppercase; letter-spacing: .04em; }
+    .vs-col.left h3 { color: var(--rose); }
+    .vs-col.right h3 { color: var(--emerald-bright); }
+    .vs-tag { font-family: var(--font-mono); font-size: 21px; padding: 6px 14px; border-radius: 99px; background: rgba(255,255,255,.09); align-self: flex-start; }
+    .vs-item { font-weight: 700; font-size: 32px; line-height: 1.32; text-wrap: balance; }
+    .vs-item small { display: block; font-weight: 500; font-size: 24px; color: var(--ink-dim); margin-top: 4px; text-wrap: balance; }
+
+    /* ---------- Dimension 3C: Timeline Event Flow ---------- */
+    .tl-list { position: relative; display: flex; flex-direction: column; gap: 18px; padding-left: 36px; }
+    .tl-list::before { content: ''; position: absolute; left: 12px; top: 24px; bottom: 24px; width: 4px;
+      background: linear-gradient(180deg, var(--orange-bright), var(--amber), var(--emerald-bright)); border-radius: 4px; }
+    .tl-node { position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 24px; padding: 22px 28px; }
+    .tl-node::before { content: ''; position: absolute; left: -34px; top: 30px; width: 20px; height: 20px; border-radius: 50%;
+      background: #050d14; border: 4px solid var(--ink-mute); }
+    .tl-node.lit, .tl-node.focus-pulse { border-color: var(--pulse-accent); }
+    .tl-node.lit::before, .tl-node.focus-pulse::before { background: var(--pulse-accent); border-color: #fff; box-shadow: 0 0 18px var(--pulse-accent); }
+    .tl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .tl-time { font-family: var(--font-mono); font-weight: 700; font-size: 25px; color: var(--amber); white-space: nowrap; }
+    .tl-title { font-weight: 800; font-size: 36px; line-height: 1.25; text-wrap: balance; }
+    .tl-note { font-weight: 500; font-size: 27px; color: var(--ink-dim); margin-top: 4px; text-wrap: balance; }
+
+    /* ---------- Dimension 3D: Quote Spotlight / Alert Card ---------- */
+    .q-card { position: relative; background: linear-gradient(145deg, rgba(14,28,46,.94), rgba(6,15,26,.92));
+      border: 2px solid var(--theme-pill-border); border-radius: 32px; padding: 38px 40px; display: flex; flex-direction: column; gap: 22px; }
+    .q-mark { font-family: Georgia, serif; font-size: 104px; line-height: 0.6; color: var(--orange-bright); opacity: 0.45; }
+    .q-text { font-weight: 800; font-size: 40px; line-height: 1.36; color: #fff; text-wrap: balance; }
+    .q-meta { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 18px; }
+    .q-speaker { font-weight: 800; font-size: 31px; color: var(--amber); }
+    .q-speaker small { display: block; font-family: var(--font-mono); font-size: 23px; color: var(--ink-mute); margin-top: 4px; }
+    .q-impact { background: rgba(251,191,36,.15); border-left: 5px solid var(--amber); padding: 18px 24px; border-radius: 0 18px 18px 0; font-weight: 700; font-size: 30px; color: #fef08a; text-wrap: balance; }
+
+    /* ---------- Freight Chart & Bar Ranking ---------- */
+    .fchart { display: flex; flex-direction: column; gap: 18px; }
+    .fbar-row { display: flex; flex-direction: column; gap: 10px; padding: 18px 24px; border-radius: 22px; background: rgba(255,255,255,.04); border: 2px solid var(--line); }
+    .fbar-row.lit { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.65); }
+    .fbar-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+    .fbar-left { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .fbar-route { display: block; width: 100%; font-weight: 800; font-size: 34px; line-height: 1.22; white-space: nowrap; overflow: hidden; }
+    .fbar-note { display: block; width: 100%; font-weight: 500; font-size: 23px; line-height: 1.24; color: var(--ink-mute); white-space: nowrap; overflow: hidden; }
+    .fbar-right { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    .fbar-rate { display: inline-block; font-family: var(--font-mono); font-weight: 700; font-size: 36px; color: var(--sky); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .fbar-track { height: 18px; width: 100%; background: rgba(255,255,255,.09); border-radius: 99px; overflow: hidden; }
+    .fbar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--sky), var(--orange-bright)); }
+
+    /* ---------- Stats & Steps & CTA ---------- */
+    .stats { display: flex; flex-direction: column; gap: 22px; }
+    .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; border: 2px solid var(--line); }
+    .stat.lit { border-color: var(--orange-bright); box-shadow: 0 0 35px var(--theme-glow); }
+    .stat .slabel { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .stat .slabel-main { display: block; width: 100%; font-weight: 800; font-size: 40px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+    .stat .slabel-note { display: block; width: 100%; font-family: var(--font-mono); font-weight: 600; font-size: 23px; line-height: 1.24; color: var(--ink-mute); white-space: nowrap; overflow: hidden; }
+    .stat .sval { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; text-align: right; }
+    .stat .sval b { display: block; font-family: var(--font-mono); font-weight: 700; font-size: 76px; line-height: 1.02; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .stat .sval-meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 16px; flex-wrap: nowrap; }
+    .stat .sval-unit { font-style: normal; font-family: var(--font-mono); font-size: 24px; color: var(--ink-mute); white-space: nowrap; }
+    .stat .delta { font-family: var(--font-mono); font-weight: 700; font-size: 28px; padding: 7px 16px; border-radius: 14px; margin-left: 0; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
     .steps { display: grid; grid-template-columns: 1fr; gap: 18px; }
-    .step { display: flex; align-items: center; gap: 26px; font-weight: 800; font-size: 42px; padding: 26px 32px; }
-    .step .num { flex: 0 0 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-mono);
-      font-size: 34px; background: rgba(16,185,129,.18); border: 2px solid rgba(52,211,153,.6); color: var(--emerald-bright); }
-    .step small { display: block; font-weight: 500; font-size: 28px; color: var(--ink-mute); margin-top: 4px; }
+    .step { display: flex; align-items: center; gap: 24px; font-weight: 800; font-size: 40px; padding: 24px 30px; border: 2px solid var(--line); }
+    .step > div { text-wrap: balance; }
+    .step .num { flex: 0 0 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-mono);
+      font-size: 33px; background: rgba(16,185,129,.18); border: 2px solid rgba(52,211,153,.6); color: var(--emerald-bright); }
+    .step small { display: block; font-weight: 500; font-size: 27px; color: var(--ink-mute); margin-top: 4px; text-wrap: balance; }
     .step.lit { border-color: rgba(52,211,153,.75); background: rgba(6,40,30,.72); }
 
-    /* cta */
     .cta { align-items: center; text-align: center; }
-    .cta .card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 56px 40px; }
+    .cta .card { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 54px 40px; }
     .cta img { height: 104px; width: auto; }
-    .cta .handle { font-family: var(--font-mono); font-weight: 700; font-size: 46px; color: var(--orange-bright); }
-    .cta .tag { font-weight: 600; font-size: 32px; color: var(--ink-dim); line-height: 1.4; }
-    .follow { font-weight: 800; font-size: 40px; padding: 20px 56px; border-radius: 999px; background: var(--orange); color: #fff; }
+    .cta .tag { font-weight: 600; font-size: 32px; color: var(--ink-dim); line-height: 1.4; text-wrap: balance; }
+    .follow { font-weight: 800; font-size: 40px; padding: 20px 56px; border-radius: 999px; background: var(--orange); color: #fff; white-space: nowrap; }
     .follow.on { background: var(--emerald); }
-    .note { font-size: 26px; color: var(--ink-mute); line-height: 1.45; }
+    .note { font-size: 26px; color: var(--ink-mute); line-height: 1.45; text-wrap: balance; }
 
-    /* ---------- Karaoke + progress ---------- */
+    /* ---------- Karaoke + Progress ---------- */
     .karaoke { position: absolute; left: 56px; right: 56px; bottom: 170px; min-height: 210px; z-index: 30;
-      display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px 40px;
-      background: rgba(4,11,19,.86); border: 1.5px solid rgba(255,255,255,.12); border-radius: 30px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
-    .karaoke p { font-weight: 800; font-size: 46px; line-height: 1.4; color: rgba(248,250,252,.55); }
+      display: flex; align-items: center; justify-content: center; text-align: center; padding: 28px 38px;
+      background: rgba(4,11,19,.88); border: 1.5px solid rgba(255,255,255,.14); border-radius: 30px; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+    .karaoke p { font-weight: 800; font-size: 45px; line-height: 1.4; color: rgba(248,250,252,.55); text-wrap: balance; }
     .k-word { display: inline; transition: none; }
     .k-word.passed { color: #fff; }
-    .k-word.active { color: #fff; background: linear-gradient(transparent 62%, rgba(255,107,26,.85) 62%); border-radius: 4px; }
+    .k-word.active { color: #fff; background: linear-gradient(transparent 62%, var(--orange) 62%); border-radius: 4px; }
     .progress { position: absolute; left: 56px; right: 56px; bottom: 128px; height: 10px; border-radius: 99px; background: rgba(255,255,255,.12); z-index: 30; overflow: hidden; }
     .progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--orange), var(--amber), var(--emerald-bright)); }
-    .source { position: absolute; left: 56px; right: 56px; bottom: 60px; z-index: 30; font-family: var(--font-mono); font-size: 21px; color: rgba(203,213,225,.7);
+    .source { position: absolute; left: 56px; right: 56px; bottom: 60px; z-index: 30; font-family: var(--font-mono); font-size: 21px; color: rgba(203,213,225,.75);
       text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   </style>
 </head>
@@ -151,96 +367,386 @@
     <div class="source" id="source"></div>
   </div>
 
+  <!--__RICH_SPEC_INJECT__-->
   <script src="reel-data.js"></script>
   <script>
   (function () {
     const R = window.__REEL;
-    const spec = R.spec, T = R.timings;
+    const spec = window.__RICH_SPEC || R.spec, T = R.timings;
     const TOTAL = T.total_s;
     const N = spec.slides.length;
     const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const normVi = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const trendTxt = { flat: '→ đi ngang', up: '▲ tăng', down: '▼ giảm' };
-    const trendBadge = (t, label) => t ? `<span class="trend ${t}">${esc(label || trendTxt[t] || t)}</span>` : '';
+
+    function formatUsdNum(rawNum) {
+      const s = String(rawNum || '').trim();
+      if (!s) return s;
+      const hasDot = s.includes('.');
+      const hasComma = s.includes(',');
+      const fmtInt = (digits) => (/^\d+$/.test(digits) ? (digits.replace(/^0+(?=\d)/, '') || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',') : digits);
+      if (hasDot && hasComma) {
+        const lastDot = s.lastIndexOf('.');
+        const lastComma = s.lastIndexOf(',');
+        const intRaw = lastComma > lastDot ? s.slice(0, lastComma).replace(/\./g, '') : s.slice(0, lastDot).replace(/,/g, '');
+        const frac = s.slice(Math.max(lastDot, lastComma) + 1);
+        if (/^\d+$/.test(intRaw) && /^\d+$/.test(frac)) return `${fmtInt(intRaw)}.${frac}`;
+        return s;
+      }
+      if (hasDot) {
+        const parts = s.split('.');
+        if (parts.length > 2 && /^\d+$/.test(parts[0]) && parts.slice(1).every((p) => /^\d{3}$/.test(p))) return fmtInt(parts.join(''));
+        if (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1 && parts[0].length <= 3 && parts[0] !== '0' && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+          return fmtInt(parts[0] + parts[1]);
+        }
+        if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) return `${fmtInt(parts[0])}.${parts[1]}`;
+        return s;
+      }
+      if (hasComma) {
+        const parts = s.split(',');
+        if (parts.length > 2 && /^\d+$/.test(parts[0]) && parts.slice(1).every((p) => /^\d{3}$/.test(p))) return fmtInt(parts.join(''));
+        if (parts.length === 2 && parts[1].length === 3 && parts[0].length >= 1 && parts[0].length <= 3 && parts[0] !== '0' && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+          return fmtInt(parts[0] + parts[1]);
+        }
+        if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) return `${fmtInt(parts[0])}.${parts[1]}`;
+        return s;
+      }
+      return /^\d+$/.test(s) ? fmtInt(s) : s;
+    }
+
+    const USD_RANGE_RE = /(?<![\w$])([~≈]?)(?:(?:US\$|\$)\s*)?(\d+(?:[.,]\d+)*)(\s*[–—]\s*|-)(?:(?:US\$|\$)\s*)?(\d+(?:[.,]\d+)*)\s*(?:USD|US\$)(?![A-Za-zÀ-ỹ0-9])/gu;
+    const USD_SUFFIX_RE = /(?<![\w$])([+\-~≈]?)(?:(?:US\$|\$)\s*)?(\d+(?:[.,]\d+)*)\s*(?:USD|US\$)(?![A-Za-zÀ-ỹ0-9])/gu;
+    const USD_PREFIX_RE = /(?<![\w])([+\-~≈]?)(?:US\$|\$)\s*(\d+(?:[.,]\d+)*)([KMBkmb]?)(?![A-Za-zÀ-ỹ0-9])/gu;
+    const USD_WORD_PREFIX_RE = /(?<![\w/])([+\-~≈]?)\bUSD\s+(\d+(?:[.,]\d+)*)(?![A-Za-zÀ-ỹ0-9])(?!\s*(?:ft\b|m\b|km\b|kg\b|tấn\b|triệu\b|tỷ\b|ngàn\b|nghìn\b|%|\/[A-Za-z0-9]))/gu;
+
+    function formatUsdDisplay(text) {
+      if (text === null || text === undefined) return '';
+      let s = String(text);
+      if (!s || (!s.includes('USD') && !s.includes('US$') && !s.includes('$'))) return s;
+      s = s.replace(USD_RANGE_RE, (_, sign, n1, dash, n2) => `${sign}$${formatUsdNum(n1)}${dash}$${formatUsdNum(n2)}`);
+      s = s.replace(USD_SUFFIX_RE, (_, sign, num) => `${sign}$${formatUsdNum(num)}`);
+      s = s.replace(USD_PREFIX_RE, (_, sign, num, scale) => `${sign}$${formatUsdNum(num)}${scale}`);
+      s = s.replace(USD_WORD_PREFIX_RE, (_, sign, num) => `${sign}$${formatUsdNum(num)}`);
+      return s;
+    }
+
+    function compactDisplayLabel(text) {
+      if (text === null || text === undefined) return '';
+      let s = String(text).trim();
+      if (!s) return '';
+      s = s.replace(/\b(?:thành\s+phố|tp\.?)\s*hồ\s+chí\s+minh\b|\btp\.?\s*hcm\b/gi, 'TP. HCM');
+      s = s.replace(/\s*->\s*/g, ' → ');
+      s = s.replace(/\s{2,}/g, ' ').trim();
+      return formatUsdDisplay(s);
+    }
+
+    const trendBadge = (t, label) => {
+      const cls = t || (label ? 'flat' : '');
+      return cls ? `<span class="trend ${esc(cls)}">${esc(formatUsdDisplay(label || trendTxt[cls] || cls))}</span>` : '';
+    };
+
+    function renderHeadline(s, isHero) {
+      const cls = isHero ? 'headline' : 'headline md';
+      const maxPx = isHero ? 94 : 74;
+      const minPx = isHero ? 38 : 34;
+      const lineCls = isHero ? 'hline h1line' : 'hline';
+      const headTxt = formatUsdDisplay(s.headline || '');
+      const lines = [`<span class="${lineCls}" data-fit-line="1" data-fit-max="${maxPx}" data-fit-min="${minPx}">${esc(headTxt)}</span>`];
+      const hlRaw = formatUsdDisplay(s.highlight || '');
+      if (hlRaw) {
+        const parts = isHero ? String(hlRaw).split(/(?<=,)\s+/).filter(Boolean) : [hlRaw];
+        for (const p of parts) {
+          lines.push(`<span class="${lineCls} hl" data-fit-line="1" data-fit-max="${maxPx}" data-fit-min="${minPx}">${esc(p)}</span>`);
+        }
+      }
+      return `<div class="${cls}">${lines.join('')}</div>`;
+    }
+
+    function makeCue(explicitCue, ...fallbacks) {
+      if (explicitCue) return String(explicitCue).split('|').map(normVi).filter(Boolean).join('|');
+      const raw = fallbacks.filter(Boolean).join(' ');
+      const cleaned = normVi(raw);
+      const stop = new Set(['tai', 'va', 'cua', 'cho', 'voi', 'trong', 'theo', 'moi', 'tu', 'den', 'cac', 'nhung', 'ngay', 'nam', 'thang', 'gia', 'bao', 'dong', 'trieu', 'nghin', 'ngan', 'phan', 'bon', 'mua', 'vu', 'luu', 'y', 'can', 'lam', 'gi', 'xem', 'nhanh']);
+      const toks = cleaned.split(' ').filter((w) => w.length >= 2 && !stop.has(w));
+      const cues = [];
+      if (cleaned && cleaned.length <= 28) cues.push(cleaned);
+      for (let i = 0; i < Math.min(toks.length, 4); i++) {
+        if (i + 1 < toks.length) cues.push(toks[i] + ' ' + toks[i + 1]);
+        if (toks[i].length >= 3) cues.push(toks[i]);
+      }
+      return Array.from(new Set(cues)).slice(0, 6).join('|');
+    }
 
     document.getElementById('handle').textContent = spec.handle || 'newwaylogisticsjsc';
-    document.getElementById('source').textContent = spec.source_note || '';
+    document.getElementById('source').textContent = formatUsdDisplay(spec.source_note || '');
 
-    // ---------- build backgrounds ----------
+    // ---------- Dimension 2: Theme & Dark Overlay Layer ----------
+    const rootEl = document.getElementById('root');
+    const defaultDarken = typeof spec.bg_darken === 'number' ? spec.bg_darken : 0.58;
+    rootEl.style.setProperty('--bg-darken', String(defaultDarken));
+
+    function detectTheme(sp) {
+      if (sp.theme && sp.theme !== 'auto') return sp.theme;
+      const blob = ((sp.title || '') + ' ' + ((sp.slides && sp.slides[0] && (sp.slides[0].kicker + ' ' + sp.slides[0].headline)) || '')).toLowerCase();
+      if (/(cảnh báo|khẩn|xung đột|căng thẳng|thuế quan|cấm vận|đứt gãy|khủng hoảng|biển đỏ|tắc nghẽn|phạt)/.test(blob)) return 'breaking_red';
+      if (/(tỷ giá|lãi suất|fed|ngân hàng|vàng|dầu|năng lượng|vĩ mô|lạm phát|cpi|tài chính|tín nhiệm)/.test(blob)) return 'macro_gold';
+      if (/(tăng trưởng|kỷ lục|xuất siêu|xanh|esg|tối ưu|tiết kiệm|bứt phá|roi|case study|phân bón|nông nghiệp)/.test(blob)) return 'emerald_growth';
+      return 'market_orange';
+    }
+    const globalTheme = detectTheme(spec);
+    rootEl.setAttribute('data-theme', globalTheme);
+
+    // ---------- Dimension 1: Prebaked Static Video B-Roll OR Dynamic Fallback ----------
     const bgWrap = document.getElementById('bgs');
-    const bgEls = spec.slides.map((s, i) => {
-      const d = document.createElement('div');
-      d.className = 'bg';
-      d.innerHTML = `<img src="assets/bg/${esc(s.bg)}.jpg" alt="" />`;
-      bgWrap.appendChild(d);
-      return d;
-    });
+    let bgEls = [];
+    if (bgWrap.dataset.prebaked === '1') {
+      bgEls = Array.from(bgWrap.querySelectorAll('.bg'));
+    } else {
+      bgEls = spec.slides.map((s, i) => {
+        const d = document.createElement('div');
+        const fallbackSrc = `assets/bg/${esc(s.bg || 'port_aerial')}.jpg`;
+        const slT = T.slides[i] || { start_s: 0, end_s: TOTAL };
+        const vStart = i === 0 ? '0.000' : Math.max(0, Number(slT.start_s || 0) - 0.25).toFixed(3);
+        const vDur = Math.max(0.5, Number((slT.end_s || TOTAL) - Number(vStart)) + 0.35).toFixed(3);
+        if (s.bg_video) {
+          d.className = 'bg is-video';
+          d.innerHTML = `<video src="${esc(s.bg_video)}" poster="${esc(s.bg_poster || fallbackSrc)}" data-start="${vStart}" data-duration="${vDur}" muted playsinline preload="auto"></video>`;
+        } else if (s.bg_url) {
+          d.className = 'bg is-image';
+          d.innerHTML = `<img src="${esc(s.bg_url)}" crossorigin="anonymous" referrerpolicy="no-referrer" loading="eager" decoding="sync" onerror="this.onerror=null;this.src='${fallbackSrc}';" alt="" />`;
+        } else {
+          d.className = 'bg is-image';
+          d.innerHTML = `<img src="${fallbackSrc}" loading="eager" decoding="sync" alt="" />`;
+        }
+        bgWrap.appendChild(d);
+        return d;
+      });
+    }
 
-    // ---------- slide renderers ----------
+    function splitViewportHtml(s) {
+      if (s.bg_mode !== 'split_screen' && !s.split_screen) return '';
+      const src = s.bg_poster || s.bg_url || `assets/bg/${esc(s.bg || 'port_aerial')}.jpg`;
+      const cap = s.bg_caption || s.publisher || s.kicker || 'NEWWAY VISUAL FEED';
+      return `<div class="split-viewport">
+        <img src="${esc(src)}" crossorigin="anonymous" referrerpolicy="no-referrer" loading="eager" decoding="sync" onerror="this.onerror=null;this.src='assets/bg/${esc(s.bg || 'port_aerial')}.jpg';" alt="" />
+        <div class="split-badge"><span>🎥 ${esc(cap)}</span><span>LIVE FEED</span></div>
+      </div>`;
+    }
+
+    // ---------- Dimension 3: Broadcast Slide Renderers with Word-Synced Cues & Product Bags ----------
+    let bulletsCounter = 0;
     const R_ = {
       hero: (s) => `
-        <div class="kicker">${esc(s.kicker)}</div>
-        <div class="headline"><span class="h1line">${esc(s.headline)}</span>${String(s.highlight || '').split(/(?<=,)\s+/).map((p) => `<br><span class="hl h1line">${esc(p)}</span>`).join('')}</div>
-        ${s.sub ? `<div class="sub">${esc(s.sub)}</div>` : ''}
-        <div class="chips">${(s.chips || []).map((c) => `<div class="chip">${esc(c.name)} ${trendBadge(c.trend, c.label)}</div>`).join('')}</div>`,
-      bullets: (s) => `
-        <div class="kicker">${esc(s.kicker)}</div>
-        <div class="headline md">${esc(s.headline)}${s.highlight ? ` <span class="hl">${esc(s.highlight)}</span>` : ''}</div>
-        ${s.badge ? `<div class="card badge-row"><span class="badge-label">${esc(s.badge.label)}</span><span class="badge-value">${esc(s.badge.value)}</span></div>` : ''}
-        <div class="card bullets">${(s.bullets || []).map((b) => `<div class="bullet"><span class="ico">${esc(b.icon || '•')}</span><div>${esc(b.text)}${b.note ? `<small>${esc(b.note)}</small>` : ''}</div></div>`).join('')}</div>`,
-      price_table: (s) => `
-        <div class="kicker">${esc(s.kicker)}</div>
-        <div class="headline md">${esc(s.headline)}${s.highlight ? ` <span class="hl">${esc(s.highlight)}</span>` : ''}</div>
-        <div class="card ptable">
-          <div class="phead"><b>${esc(s.table_title || 'Bảng giá')}</b><span>${esc(s.unit || '')}</span></div>
-          ${(s.rows || []).map((r) => `<div class="prow" data-part="${r.part ?? ''}"><div class="pname">${esc(r.name)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</div><div class="pval">${esc(r.price)}</div>${trendBadge(r.trend, r.label)}</div>`).join('')}
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+        ${renderHeadline(s, true)}
+        ${s.sub ? `<div class="sub">${esc(formatUsdDisplay(s.sub))}</div>` : ''}
+        <div class="chips">${(s.chips || []).map((c, idx) => `<div class="chip focusable" data-part="${c.part || (idx < Math.ceil((s.chips || []).length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(c.cue, c.name, c.label))}">${esc(formatUsdDisplay(c.name))} ${trendBadge(c.trend, c.label)}</div>`).join('')}</div>`,
+
+      press_cutout: (s) => `
+        ${splitViewportHtml(s)}
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker || 'Điểm báo thị trường'))}</div>
+        ${renderHeadline(s, false)}
+        <div class="press-wrap">
+          <div class="press-card">
+            <div class="press-top">
+              <span class="press-pub">${esc(formatUsdDisplay(s.publisher || 'Bản tin Phân tích Thị trường'))}</span>
+              <span class="press-date">${esc(formatUsdDisplay(s.pub_date || 'Cập nhật mới nhất'))}</span>
+            </div>
+            <div class="press-title">“${esc(formatUsdDisplay(s.article_title || s.headline))}”</div>
+            ${s.quote ? `<div class="press-quote">${esc(formatUsdDisplay(s.quote))}</div>` : ''}
+            ${(s.bullets && s.bullets.length) ? `<div class="bullets">${s.bullets.map((b, idx) => `<div class="bullet focusable" data-part="${b.part || (idx < Math.ceil(s.bullets.length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(b.cue, b.text, b.note))}"><span class="ico">${esc(b.icon || '▸')}</span><div>${esc(formatUsdDisplay(b.text))}${b.note ? `<small>${esc(formatUsdDisplay(b.note))}</small>` : ''}</div></div>`).join('')}</div>` : ''}
+          </div>
         </div>`,
+
+      versus: (s) => `
+        ${splitViewportHtml(s)}
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker || 'Đối chiếu 2 kịch bản'))}</div>
+        ${renderHeadline(s, false)}
+        <div class="vs-wrap">
+          <div class="vs-col left focusable" data-part="1" data-cue="${esc(makeCue(s.left_cue, s.left_title, s.left_tag))}">
+            <span class="vs-tag">${esc(formatUsdDisplay(s.left_tag || 'GÓC NHÌN A'))}</span>
+            <h3>${esc(formatUsdDisplay(s.left_title || 'Trước điều chỉnh'))}</h3>
+            ${(s.left_items || []).map((x) => `<div class="vs-item">• ${esc(formatUsdDisplay(x.text))}${x.note ? `<small>${esc(formatUsdDisplay(x.note))}</small>` : ''}</div>`).join('')}
+          </div>
+          <div class="vs-col right focusable" data-part="2" data-cue="${esc(makeCue(s.right_cue, s.right_title, s.right_tag))}">
+            <span class="vs-tag">${esc(formatUsdDisplay(s.right_tag || 'GÓC NHÌN B'))}</span>
+            <h3>${esc(formatUsdDisplay(s.right_title || 'Xu hướng mới'))}</h3>
+            ${(s.right_items || []).map((x) => `<div class="vs-item">• ${esc(formatUsdDisplay(x.text))}${x.note ? `<small>${esc(formatUsdDisplay(x.note))}</small>` : ''}</div>`).join('')}
+          </div>
+        </div>
+        ${s.verdict ? `<div class="card" style="padding:20px 26px;border-color:var(--theme-pill-border);font-weight:700;font-size:31px;color:#fef08a;">⚡ Kết luận: ${esc(formatUsdDisplay(s.verdict))}</div>` : ''}`,
+
+      timeline: (s) => `
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker || 'Diễn biến theo dòng thời gian'))}</div>
+        ${renderHeadline(s, false)}
+        <div class="tl-list">
+          ${(s.events || []).map((ev, idx) => `
+            <div class="tl-node focusable" data-part="${ev.part || (idx < Math.ceil((s.events || []).length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(ev.cue, ev.time, ev.title, ev.note))}">
+              <div class="tl-head"><span class="tl-time">⏱ ${esc(formatUsdDisplay(ev.time))}</span>${trendBadge(ev.trend, '')}</div>
+              <div class="tl-title">${esc(formatUsdDisplay(ev.title))}</div>
+              ${ev.note ? `<div class="tl-note">${esc(formatUsdDisplay(ev.note))}</div>` : ''}
+            </div>`).join('')}
+        </div>`,
+
+      bar_ranking: (s) => R_.freight_chart(s),
+
+      quote_alert: (s) => `
+        ${splitViewportHtml(s)}
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker || 'Nhận định & Cảnh báo Chuyên gia'))}</div>
+        ${renderHeadline(s, false)}
+        <div class="q-card focusable" data-part="1">
+          <div class="badge-row"><span class="badge-label">${esc(formatUsdDisplay(s.org || 'TỔ CHỨC QUỐC TẾ'))}</span><span class="trend up">${esc(formatUsdDisplay(s.alert_level || 'TIÊU ĐIỂM'))}</span></div>
+          <div class="q-mark">“</div>
+          <div class="q-text">${esc(formatUsdDisplay(s.quote || ''))}</div>
+          <div class="q-meta">
+            <div class="q-speaker">${esc(formatUsdDisplay(s.speaker || 'Báo cáo Phân tích Thị trường'))}<small>${esc(formatUsdDisplay(s.org || ''))}</small></div>
+          </div>
+          ${s.impact ? `<div class="q-impact">💡 Hàm ý cho Doanh nghiệp: ${esc(formatUsdDisplay(s.impact))}</div>` : ''}
+        </div>`,
+
+      freight_chart: (s) => `
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker || 'Biểu đồ Xếp hạng & Chỉ số'))}</div>
+        ${renderHeadline(s, false)}
+        <div class="card fchart">
+          <div class="badge-row"><span class="badge-label">${esc(formatUsdDisplay(s.chart_title || 'Biến động theo tuyến / mặt hàng'))}</span><span class="badge-label" style="white-space:nowrap;flex-shrink:0;">${esc(formatUsdDisplay(s.unit || 'Đơn vị'))}</span></div>
+          ${(s.bars || []).map((b, idx) => `
+            <div class="fbar-row focusable" data-part="${b.part || (idx === 0 ? 1 : 2)}" data-cue="${esc(makeCue(b.cue, b.route || b.name, b.note))}">
+              <div class="fbar-head">
+                <div class="fbar-left">
+                  <div class="fbar-route" data-fit-line="1" data-fit-max="34" data-fit-min="20">${esc(compactDisplayLabel(b.route || b.name || ''))}</div>
+                  ${b.note ? `<div class="fbar-note" data-fit-line="1" data-fit-max="23" data-fit-min="16">${esc(formatUsdDisplay(b.note))}</div>` : ''}
+                </div>
+                <div class="fbar-right"><span class="fbar-rate">${esc(formatUsdDisplay(b.rate || b.value || ''))}</span>${trendBadge(b.trend, b.label)}</div>
+              </div>
+              <div class="fbar-track"><div class="fbar-fill" style="width:${Number(b.pct || 70)}%"></div></div>
+            </div>`).join('')}
+        </div>`,
+
+      bullets: (s) => {
+        bulletsCounter++;
+        const items = s.bullets || [];
+        const mode = s.layout || (bulletsCounter % 3 === 2 && items.length === 2 ? 'split' : 'cards');
+        if (mode === 'timeline') {
+          return `
+            ${splitViewportHtml(s)}
+            <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+            ${renderHeadline(s, false)}
+            <div class="tl-list">
+              ${items.map((b, idx) => `<div class="tl-node bullet focusable" data-part="${b.part || (idx < Math.ceil(items.length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(b.cue, b.text, b.note))}">
+                <div class="tl-title">${esc(b.icon && b.icon !== '•' ? b.icon + ' ' : '')}${esc(formatUsdDisplay(b.text))}</div>
+                ${b.note ? `<div class="tl-note">${esc(formatUsdDisplay(b.note))}</div>` : ''}
+              </div>`).join('')}
+            </div>`;
+        }
+        return `
+          ${splitViewportHtml(s)}
+          <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+          ${renderHeadline(s, false)}
+          ${s.badge ? `<div class="card badge-row"><span class="badge-label">${esc(formatUsdDisplay(s.badge.label))}</span><span class="badge-value">${esc(formatUsdDisplay(s.badge.value))}</span></div>` : ''}
+          <div class="card bullets${mode === 'split' ? ' grid-2' : ''}">${items.map((b, idx) => `<div class="bullet focusable" data-part="${b.part || (idx < Math.ceil(items.length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(b.cue, b.text, b.note))}"><span class="ico">${esc(b.icon || '•')}</span><div>${esc(formatUsdDisplay(b.text))}${b.note ? `<small>${esc(formatUsdDisplay(b.note))}</small>` : ''}</div></div>`).join('')}</div>`;
+      },
+
+      price_table: (s) => {
+        const rows = s.rows || [];
+        const hasThumbs = rows.some((r) => Boolean(r.thumb_url));
+        const first = rows[0] || {};
+        return `
+          <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+          ${renderHeadline(s, false)}
+          <div class="card ptable${hasThumbs ? ' has-thumbs' : ''}">
+            <div class="phead"><b>${esc(formatUsdDisplay(s.table_title || 'Bảng giá'))}</b><span>${esc(formatUsdDisplay(s.unit || ''))}</span></div>
+            ${rows.map((r, idx) => `
+              <div class="prow focusable" data-part="${r.part || (idx < Math.ceil(rows.length / 2) ? 1 : 2)}"
+                   data-cue="${esc(makeCue(r.cue, r.name, r.brand, r.note))}"
+                   data-thumb="${esc(r.thumb_url || '')}"
+                   data-title="${esc(compactDisplayLabel(r.name || ''))}"
+                   data-sub="${esc(formatUsdDisplay(r.brand || r.note || s.table_title || ''))}"
+                   data-price="${esc(formatUsdDisplay(r.price || ''))}">
+                ${hasThumbs ? `<div class="pthumb">${r.thumb_url ? `<img src="${esc(r.thumb_url)}" crossorigin="anonymous" loading="eager" decoding="sync" alt="" />` : '<span>📦</span>'}</div>` : ''}
+                <div class="pname">
+                  <div class="pname-main" data-fit-line="1" data-fit-max="35" data-fit-min="20">${esc(compactDisplayLabel(r.name || ''))}</div>
+                  ${r.note ? `<div class="pname-note" data-fit-line="1" data-fit-max="23" data-fit-min="16">${esc(formatUsdDisplay(r.note))}</div>` : ''}
+                </div>
+                <div class="prow-right"><div class="pval">${esc(formatUsdDisplay(r.price || ''))}</div>${trendBadge(r.trend, r.label)}</div>
+              </div>`).join('')}
+          </div>
+          ${hasThumbs ? `
+          <div class="card bag-spotlight" data-spotlight="1">
+            <div class="bs-img-wrap"><img class="bs-img" src="${esc(first.thumb_url || '')}" crossorigin="anonymous" loading="eager" decoding="sync" alt="" /></div>
+            <div class="bs-info">
+              <div class="bs-kicker"><span class="bs-dot"></span>ĐANG ĐIỂM GIÁ THỰC TẾ</div>
+              <div class="bs-name" data-fit-line="1" data-fit-max="38" data-fit-min="22">${esc(compactDisplayLabel(first.name || ''))}</div>
+              <div class="bs-sub" data-fit-line="1" data-fit-max="25" data-fit-min="17">${esc(formatUsdDisplay(first.brand || first.note || s.table_title || ''))}</div>
+            </div>
+            <div class="bs-price-box">
+              <div class="bs-price">${esc(formatUsdDisplay(first.price || ''))}</div>
+              <div class="bs-unit">${esc(formatUsdDisplay(s.unit || 'đồng / bao 50 kg'))}</div>
+            </div>
+          </div>` : ''}`;
+      },
+
       stats: (s) => `
-        <div class="kicker">${esc(s.kicker)}</div>
-        <div class="headline md">${esc(s.headline)}${s.highlight ? ` <span class="hl">${esc(s.highlight)}</span>` : ''}</div>
-        <div class="stats">${(s.stats || []).map((x) => `
-          <div class="card stat"><div class="slabel">${esc(x.label)}<small>${esc(x.note || '')}</small></div>
-            <div class="sval"><b>${esc(x.value)}</b><i>${esc(x.unit || '')}${x.delta ? ` <span class="delta trend ${x.dir || 'flat'}">${esc(x.delta)}</span>` : ''}</i></div></div>`).join('')}</div>`,
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+        ${renderHeadline(s, false)}
+        <div class="stats">${(s.stats || []).map((x, idx) => `
+          <div class="card stat focusable" data-part="${x.part || (idx === 0 ? 1 : 2)}" data-cue="${esc(makeCue(x.cue, x.label, x.value, x.note))}">
+            <div class="slabel">
+              <div class="slabel-main" data-fit-line="1" data-fit-max="40" data-fit-min="24">${esc(formatUsdDisplay(x.label || ''))}</div>
+              ${x.note ? `<div class="slabel-note" data-fit-line="1" data-fit-max="23" data-fit-min="16">${esc(formatUsdDisplay(x.note))}</div>` : ''}
+            </div>
+            <div class="sval">
+              <b>${esc(formatUsdDisplay(x.value || ''))}</b>
+              <div class="sval-meta">${x.unit ? `<i class="sval-unit">${esc(formatUsdDisplay(x.unit))}</i>` : ''}${x.delta ? `<span class="delta trend ${esc(x.dir || 'flat')}">${esc(formatUsdDisplay(x.delta))}</span>` : ''}</div>
+            </div>
+          </div>`).join('')}</div>`,
+
       steps: (s) => `
-        <div class="kicker">${esc(s.kicker)}</div>
-        <div class="headline md">${esc(s.headline)}${s.highlight ? ` <span class="hl">${esc(s.highlight)}</span>` : ''}</div>
-        <div class="steps">${(s.steps || []).map((x, i) => `<div class="card step" data-step="${i}"><span class="num">${String(i + 1).padStart(2, '0')}</span><div>${esc(x.title)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</div></div>`).join('')}</div>`,
+        <div class="kicker">${esc(formatUsdDisplay(s.kicker))}</div>
+        ${renderHeadline(s, false)}
+        <div class="steps">${(s.steps || []).map((x, i) => `<div class="card step focusable" data-step="${i}" data-part="${x.part || (i < Math.ceil((s.steps || []).length / 2) ? 1 : 2)}" data-cue="${esc(makeCue(x.cue, x.title, x.note))}"><span class="num">${String(i + 1).padStart(2, '0')}</span><div>${esc(formatUsdDisplay(x.title))}${x.note ? `<small>${esc(formatUsdDisplay(x.note))}</small>` : ''}</div></div>`).join('')}</div>`,
+
       cta: (s) => `
         <div class="card">
           <img src="assets/logo-dark.png" alt="NEWWAY" />
-          <div class="tag">${esc(s.tagline || '')}</div>
+          <div class="tag">${esc(formatUsdDisplay(s.tagline || ''))}</div>
           <div class="follow" id="follow">Follow +</div>
-          ${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
+          ${s.note ? `<div class="note">${esc(formatUsdDisplay(s.note))}</div>` : ''}
         </div>`,
     };
 
     const slideWrap = document.getElementById('slides');
-    const slideEls = spec.slides.map((s, i) => {
-      const el = document.createElement('section');
-      el.className = 'slide' + (s.type === 'cta' ? ' cta' : '') + (s.align === 'top' ? ' top' : '');
-      el.innerHTML = (R_[s.type] || R_.bullets)(s);
-      slideWrap.appendChild(el);
-      return el;
-    });
+    let slideEls = [];
+    if (slideWrap.dataset.prebaked === '1') {
+      slideEls = Array.from(slideWrap.querySelectorAll('.slide'));
+    } else {
+      slideEls = spec.slides.map((s) => {
+        const el = document.createElement('section');
+        el.className = 'slide' + (s.type === 'cta' ? ' cta' : '') + (s.align === 'top' ? ' top' : '');
+        if (s.theme && s.theme !== 'auto') el.dataset.slideTheme = s.theme;
+        if (typeof s.bg_darken === 'number') el.dataset.bgDarken = String(s.bg_darken);
+        el.innerHTML = (R_[s.type] || R_.bullets)(s);
+        slideWrap.appendChild(el);
+        return el;
+      });
+    }
 
-    // ---------- karaoke ----------
+    // ---------- Karaoke + Spoken Word State ----------
     const kara = document.getElementById('kara');
     const prog = document.getElementById('prog');
-    const counter = document.getElementById('counter');
     let kKey = '';
     function karaokeAt(t) {
       let part = null;
       for (const sl of T.slides) for (const p of sl.parts) if (t >= p.start_s && t < p.end_s) part = p;
-      if (!part) { // in lead-in or tail: show nearest
+      if (!part) {
         const all = T.slides.flatMap((s) => s.parts);
         part = t < all[0].start_s ? all[0] : all[all.length - 1];
       }
       const key = part.start_s + '';
-      const words = part.display.split(/\s+/).filter(Boolean);
+      const words = formatUsdDisplay(part.display).split(/\s+/).filter(Boolean);
       if (key !== kKey) {
         kKey = key;
         kara.innerHTML = words.map((w) => `<span class="k-word">${esc(w)}</span>`).join(' ');
       }
-      // weight words by length so long words take longer
       const w = words.map((x) => Math.max(2, x.replace(/[^\p{L}\p{N}]/gu, '').length + 1));
       const tot = w.reduce((a, b) => a + b, 0);
       const sp = Math.max(0.001, part.speech_end_s - part.start_s);
@@ -252,18 +758,45 @@
       for (let i = 0; i < spans.length; i++) {
         spans[i].className = 'k-word' + (i < active ? ' passed' : i === active ? ' active' : '');
       }
+      const spokenPrefix = words.slice(0, Math.min(words.length, active + 1)).join(' ');
+      return { part, spokenNorm: normVi(spokenPrefix), prog01 };
     }
 
-    // fit hero title line 1 on ONE row: shrink font only if wider than the slide
-    function fitTitle() {
-      document.querySelectorAll('.h1line').forEach((e) => {
-        e.style.fontSize = '';
-        const avail = e.parentElement.clientWidth, w = e.scrollWidth;
-        if (w > avail) e.style.fontSize = (96 * avail / w * 0.99).toFixed(2) + 'px';
+    function fitSingleLine(root) {
+      const scope = root && root.querySelectorAll ? root : document;
+      scope.querySelectorAll('[data-fit-line]').forEach((el) => {
+        const avail = el.clientWidth;
+        if (!avail || avail <= 0) return;
+        const maxPx = parseFloat(el.dataset.fitMax || el.dataset.fitInit || '') || parseFloat(getComputedStyle(el).fontSize) || 40;
+        const minPx = Math.min(maxPx, parseFloat(el.dataset.fitMin || '') || Math.max(14, Math.round(maxPx * 0.45)));
+        let sz = maxPx;
+        el.style.fontSize = sz.toFixed(1) + 'px';
+        let sw = el.scrollWidth;
+        if (sw > avail + 0.5) {
+          sz = Math.max(minPx, Math.floor((maxPx * avail / sw) * 2) / 2);
+          el.style.fontSize = sz.toFixed(1) + 'px';
+          if (el.scrollWidth <= avail + 0.5 && sz < maxPx) {
+            for (let up = 0; up < 16 && sz + 0.5 <= maxPx; up++) {
+              const cand = Math.round((sz + 0.5) * 2) / 2;
+              el.style.fontSize = cand.toFixed(1) + 'px';
+              if (el.scrollWidth <= avail + 0.5) {
+                sz = cand;
+              } else {
+                el.style.fontSize = sz.toFixed(1) + 'px';
+                break;
+              }
+            }
+          }
+          for (let iter = 0; iter < 160 && el.scrollWidth > avail + 0.5 && sz > minPx; iter++) {
+            sz = Math.max(minPx, Math.round((sz - 0.5) * 2) / 2);
+            el.style.fontSize = sz.toFixed(1) + 'px';
+          }
+        }
       });
     }
-    fitTitle();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);
+    function fitTitle() { fitSingleLine(document); }
+    fitSingleLine(document);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitSingleLine(document));
 
     function slideIndexAt(t) {
       let idx = 0;
@@ -271,46 +804,228 @@
       return idx;
     }
 
+    // ---------- Broadcast v3.1 Mathematically Monotonic Single-Pass Highlight Scheduler ----------
+    // Computes exact forward-only activation timestamps [t_0, t_1, ..., t_{M-1}] for each slide's
+    // .focusable items at init time. Guarantees:
+    //   1) Strictly forward order 0 -> 1 -> 2 -> ... -> M-1 (NEVER jumps 1 -> 3 -> 2)
+    //   2) Single pass only (NEVER restarts from 0 on short repeated lists like Hero chips)
+    //   3) Clean color change only (ZERO bouncing / strobing)
+    function computeWordTimeline(slideTiming) {
+      const stream = [];
+      for (let pi = 0; pi < slideTiming.parts.length; pi++) {
+        const part = slideTiming.parts[pi];
+        const words = part.display.split(/\s+/).filter(Boolean);
+        const weights = words.map((x) => Math.max(2, x.replace(/[^\p{L}\p{N}]/gu, '').length + 1));
+        const tot = weights.reduce((a, b) => a + b, 0) || 1;
+        const sp = Math.max(0.001, part.speech_end_s - part.start_s);
+        let acc = 0;
+        for (let wi = 0; wi < words.length; wi++) {
+          const t0 = part.start_s + (acc / tot) * sp;
+          acc += weights[wi];
+          const t1 = part.start_s + (acc / tot) * sp;
+          const subToks = normVi(words[wi]).split(' ').filter(Boolean);
+          for (const st of subToks) {
+            stream.push({ norm: st, start_s: t0, end_s: t1, partIdx: pi + 1 });
+          }
+        }
+      }
+      return stream;
+    }
+
+    function findPhraseTimeAfter(stream, phrase, minTime) {
+      const toks = normVi(phrase).split(' ').filter(Boolean);
+      if (!toks.length) return -1;
+      for (let i = 0; i <= stream.length - toks.length; i++) {
+        if (stream[i].start_s < minTime) continue;
+        let ok = true;
+        for (let j = 0; j < toks.length; j++) {
+          if (stream[i + j].norm !== toks[j]) { ok = false; break; }
+        }
+        if (ok) return stream[i].start_s;
+      }
+      return -1;
+    }
+
+    const slideSchedules = T.slides.map((slT, si) => {
+      const el = slideEls[si];
+      const items = el ? Array.from(el.querySelectorAll('.focusable')) : [];
+      const m = items.length;
+      if (m === 0) return [];
+      const st = slT.start_s, en = slT.end_s;
+      if (m === 1) return [st];
+
+      const stream = computeWordTimeline(slT);
+      const raw = new Array(m).fill(null);
+      raw[0] = st;
+      let cursor = st + 0.25;
+      const cues0 = String(items[0].dataset.cue || '').split('|').map((c) => c.trim()).filter(Boolean);
+      let first0 = -1;
+      for (const cue of cues0) {
+        const h0 = findPhraseTimeAfter(stream, cue, st);
+        if (h0 >= 0 && (first0 < 0 || h0 < first0)) first0 = h0;
+      }
+      if (first0 >= 0 && first0 < st + (en - st) * 0.65) {
+        cursor = first0 + 0.12;
+      }
+
+      for (let k = 1; k < m; k++) {
+        const cues = String(items[k].dataset.cue || '').split('|').map((c) => c.trim()).filter(Boolean);
+        // Prefer earliest forward cue match >= cursor so items progress strictly 0 -> 1 -> 2 -> ...
+        let bestT = -1;
+        for (const cue of cues) {
+          const hitT = findPhraseTimeAfter(stream, cue, cursor);
+          if (hitT >= 0 && (bestT < 0 || hitT < bestT)) {
+            bestT = hitT;
+          }
+        }
+        if (bestT >= 0 && bestT < en - 0.30) {
+          raw[k] = bestT;
+          cursor = bestT + 0.12;
+        }
+      }
+
+      // Fill any unmatched item smoothly by monotonic interpolation between known neighbors
+      for (let k = 1; k < m; k++) {
+        if (raw[k] !== null) continue;
+        let rIdx = k + 1;
+        while (rIdx < m && raw[rIdx] === null) rIdx++;
+        const leftT = raw[k - 1];
+        const rightT = rIdx < m ? raw[rIdx] : Math.max(leftT + 0.8, en - 0.8);
+        const span = rIdx - (k - 1);
+        raw[k] = leftT + ((rightT - leftT) / span);
+      }
+
+      // Enforce strict forward monotonicity with minimum 0.35s dwell per item (single pass only)
+      const sched = [st];
+      for (let k = 1; k < m; k++) {
+        const minAllowed = sched[k - 1] + 0.35;
+        const maxAllowed = Math.max(minAllowed, en - 0.25 * (m - k));
+        sched.push(Math.min(maxAllowed, Math.max(minAllowed, raw[k])));
+      }
+      return sched;
+    });
+
     function sync(t) {
       const i = slideIndexAt(t);
       prog.style.width = (Math.min(1, t / TOTAL) * 100).toFixed(2) + '%';
+      rootEl.style.setProperty('--pulse', '0.75');
+
       karaokeAt(t);
       const s = T.slides[i], el = slideEls[i];
-      // highlight rows / steps progressively within a slide
+      if (!s || !el) return;
+
+      // Per-slide theme & darken scrim
+      const activeTheme = el.dataset.slideTheme || globalTheme;
+      if (rootEl.getAttribute('data-theme') !== activeTheme) rootEl.setAttribute('data-theme', activeTheme);
+      const activeDarken = el.dataset.bgDarken || String(defaultDarken);
+      if (rootEl.style.getPropertyValue('--bg-darken') !== activeDarken) rootEl.style.setProperty('--bg-darken', activeDarken);
+
       const local = (t - s.start_s) / Math.max(0.001, s.end_s - s.start_s);
-      el.querySelectorAll('.step').forEach((c, k, arr) => c.classList.toggle('lit', Math.floor(local * arr.length) === k));
-      const curPart = s.parts.findIndex((p) => t >= p.start_s && t < p.end_s);
-      el.querySelectorAll('.prow').forEach((r) => r.classList.toggle('lit', r.dataset.part !== '' && Number(r.dataset.part) === curPart + 1));
+      const curPartIdx = s.parts.findIndex((p) => t >= p.start_s && t < p.end_s);
+      const activePart = curPartIdx >= 0 ? (curPartIdx + 1) : (local < 0.5 ? 1 : 2);
+
+      const focusItems = Array.from(el.querySelectorAll('.focusable'));
+      const sched = slideSchedules[i] || [];
+
+      if (focusItems.length > 0) {
+        let activeIdx = 0;
+        for (let k = 0; k < sched.length; k++) {
+          if (t >= sched[k]) activeIdx = k;
+        }
+        const activeNode = focusItems[activeIdx] || focusItems[0];
+
+        // Apply clean steady color highlight (ZERO bouncing, strictly monotonic 0 -> 1 -> 2 -> ...)
+        for (let k = 0; k < focusItems.length; k++) {
+          const node = focusItems[k];
+          const isAct = k === activeIdx;
+          node.classList.toggle('focus-active', isAct);
+          node.classList.toggle('focus-pulse', isAct);
+          node.classList.toggle('lit', isAct);
+          node.classList.toggle('dim-sibling', !isAct && focusItems.length > 1);
+        }
+
+        // Update Live Fertilizer Bag Spotlight card strictly in sync with active row
+        const spot = el.querySelector('.bag-spotlight');
+        if (spot && activeNode && activeNode.dataset.thumb) {
+          const img = spot.querySelector('.bs-img');
+          if (img && img.getAttribute('src') !== activeNode.dataset.thumb) img.setAttribute('src', activeNode.dataset.thumb);
+          const nm = spot.querySelector('.bs-name');
+          if (nm) nm.textContent = compactDisplayLabel(activeNode.dataset.title || '');
+          const sb = spot.querySelector('.bs-sub');
+          if (sb) sb.textContent = formatUsdDisplay(activeNode.dataset.sub || '');
+          const pr = spot.querySelector('.bs-price');
+          if (pr) pr.textContent = formatUsdDisplay(activeNode.dataset.price || '');
+          fitSingleLine(spot);
+        }
+      }
+
+      el.querySelectorAll('.press-quote').forEach((q) => {
+        q.classList.toggle('sweep-on', activePart >= 2 || local > 0.36);
+      });
+
       const f = document.getElementById('follow');
-      if (f && i === N - 1) { const on = local > 0.6; f.textContent = on ? 'Following ✓' : 'Follow +'; f.classList.toggle('on', on); }
+      if (f && i === N - 1) { const on = local > 0.58; f.textContent = on ? 'Following ✓' : 'Follow +'; f.classList.toggle('on', on); }
     }
 
-    // ---------- timeline ----------
+    // ---------- GSAP Timeline (Smooth Video Opacity Crossfade + 4-Mode Photo Ken Burns) ----------
     const tl = gsap.timeline({ paused: true, onUpdate: function () { sync(this.time()); } });
-    const XF = 0.45; // crossfade
+    const XF = 0.45;
+    const CAM_MODES = [
+      { from: { scale: 1.02, xPercent: -1.8, yPercent: 1.2 }, to: { scale: 1.14, xPercent: 1.8, yPercent: -1.4 } },
+      { from: { scale: 1.14, xPercent: 1.6, yPercent: -1.0 }, to: { scale: 1.02, xPercent: -1.5, yPercent: 1.2 } },
+      { from: { scale: 1.04, xPercent: 0, yPercent: 2.2 },    to: { scale: 1.13, xPercent: -1.4, yPercent: -1.8 } },
+      { from: { scale: 1.12, xPercent: -2.0, yPercent: -1.2 },to: { scale: 1.03, xPercent: 1.6, yPercent: 1.0 } },
+    ];
     T.slides.forEach((s, i) => {
       const st = s.start_s, en = s.end_s, dur = en - st;
       const bg = bgEls[i], el = slideEls[i];
-      const dir = i % 2 ? -1 : 1;
-      // background: fade in, slow zoom + pan for the whole span
-      tl.fromTo(bg, { opacity: i === 0 ? 1 : 0 }, { opacity: 1, duration: i === 0 ? 0.001 : XF, ease: 'none' }, Math.max(0, st - XF / 2));
-      tl.fromTo(bg, { scale: 1.02, xPercent: -1.5 * dir, yPercent: 1 }, { scale: 1.13, xPercent: 1.5 * dir, yPercent: -1.5, duration: dur + XF, ease: 'none' }, Math.max(0, st - XF / 2));
-      if (i < N - 1) tl.to(bg, { opacity: 0, duration: XF, ease: 'none' }, en - XF / 2 + 0.05);
-      // slide content: in / out
+      if (bg) {
+        const isVid = bg.classList.contains('is-video');
+        tl.fromTo(bg, { opacity: i === 0 ? 1 : 0 }, { opacity: 1, duration: i === 0 ? 0.001 : XF, ease: 'none' }, Math.max(0, st - XF / 2));
+        if (!isVid) {
+          const cam = CAM_MODES[i % CAM_MODES.length];
+          tl.fromTo(bg, cam.from, Object.assign({}, cam.to, { duration: dur + XF, ease: 'none' }), Math.max(0, st - XF / 2));
+        }
+        if (i < N - 1) tl.to(bg, { opacity: 0, duration: XF, ease: 'none' }, en - XF / 2 + 0.05);
+      }
+
       tl.set(el, { opacity: 1 }, st);
-      tl.fromTo(el.children, { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.08, ease: 'power2.out' }, st + 0.02);
-      const inner = el.querySelectorAll('.chip, .bullet, .prow, .stat, .step');
-      if (inner.length) tl.fromTo(inner, { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, stagger: 0.12, ease: 'power2.out' }, st + 0.3);
+      tl.fromTo(el.children, { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 0.48, stagger: 0.07, ease: 'power2.out' }, st + 0.02);
+      const inner = el.querySelectorAll('.chip, .bullet, .prow, .stat, .step, .vs-col, .tl-node, .fbar-row');
+      if (inner.length) tl.fromTo(inner, { x: 36, opacity: 0 }, { x: 0, opacity: 1, duration: 0.40, stagger: 0.08, ease: 'power2.out' }, st + 0.24);
       if (i < N - 1) tl.to(el, { opacity: 0, duration: 0.25, ease: 'none' }, en - 0.25);
     });
     tl.set({}, {}, TOTAL);
-    window.__timelines = window.__timelines || {};
-    window.__timelines['main'] = tl;
-    tl.seek(0); sync(0);
 
-    if (!navigator.webdriver && location.search.includes('play')) { tl.play(0); }
-    const m = location.search.match(/[?&]t=([\d.]+)/);
-    if (m) { tl.seek(parseFloat(m[1])); sync(parseFloat(m[1])); }
+    function waitAllMediaReady() {
+      const imgs = Array.from(document.querySelectorAll('#bgs img, .split-viewport img, .pthumb img, .bs-img'));
+      const vids = Array.from(document.querySelectorAll('#bgs video, .split-viewport video'));
+      const imgTasks = imgs.map((img) => new Promise((resolve) => {
+        const fin = () => (img.decode ? img.decode() : Promise.resolve()).then(resolve, resolve);
+        if (img.complete && img.naturalWidth > 0) return fin();
+        const done = () => { img.removeEventListener('load', done); img.removeEventListener('error', done); fin(); };
+        img.addEventListener('load', done);
+        img.addEventListener('error', done);
+      }));
+      const vidTasks = vids.map((v) => new Promise((resolve) => {
+        if (v.readyState >= 2) return resolve();
+        const done = () => { v.removeEventListener('loadeddata', done); v.removeEventListener('error', done); resolve(); };
+        v.addEventListener('loadeddata', done);
+        v.addEventListener('error', done);
+      }));
+      const fontTask = (document.fonts && document.fonts.ready) ? [document.fonts.ready.catch(() => {})] : [];
+      const timeout = new Promise((resolve) => setTimeout(resolve, 14000));
+      return Promise.race([Promise.all(imgTasks.concat(vidTasks, fontTask)), timeout]);
+    }
+    waitAllMediaReady().then(() => {
+      fitSingleLine(document);
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0); sync(0);
+      if (!navigator.webdriver && location.search.includes('play')) { tl.play(0); }
+      const m = location.search.match(/[?&]t=([\d.]+)/);
+      if (m) { tl.seek(parseFloat(m[1])); sync(parseFloat(m[1])); }
+    });
   })();
   </script>
 </body>

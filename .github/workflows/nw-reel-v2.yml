@@ -1,7 +1,8 @@
 name: nw-reel-v2
 
-# Reel v2: kịch bản reel.json -> giọng Nhất Phong (OmniVoice, 4 runner song song) -> HTML nw_reel_v2
-# (nội dung slide sinh từ kịch bản + nền ảnh logistics Ken Burns) -> HyperFrames -> MP4 có tiếng -> RESULTS.
+# GitHub is Code & Templates SSOT (zero automatic GitHub Actions voice/video compute).
+# Production TTS & rendering runs on Muse VMs via `scripts/vieneu_tts_worker.py` and `scripts/vm_render_reel.py`.
+# This workflow is kept strictly as a manual `workflow_dispatch` emergency fallback.
 
 on:
   workflow_dispatch:
@@ -29,8 +30,6 @@ on:
         description: "Đẩy kết quả lên RESULTS qua ResultsUploader"
         type: boolean
         default: true
-  repository_dispatch:
-    types: [nw-reel-v2]
 
 concurrency:
   group: reel-v2-${{ github.event.inputs.reel_id || github.event.client_payload.reel_id }}
