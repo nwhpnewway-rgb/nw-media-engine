@@ -1,0 +1,100 @@
+name: ci-lint-opsec
+
+# Fast Code & Templates SSOT verification on PRs and pushes (zero heavy media/TTS compute).
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-opsec-vm-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime tools & lightweight Python deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          python3 -m pip install -q --upgrade pip
+          python3 -m pip install -q pillow numpy soundfile pyyaml
+
+      - name: Python syntax compile check
+        run: python3 -m compileall -q scripts/
+
+      - name: OPSEC, Secret & Zero-Compute SSOT Scan
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import sys
+          import yaml
+
+          root = pathlib.Path(".")
+          errors = []
+
+          secret_pats = [
+              ("GH_TOKEN", re.compile(r"ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}")),
+              ("GOOGLE_API_KEY", re.compile(r"AIza[0-9A-Za-z_-]{30,}")),
+              ("OPENAI_KEY", re.compile(r"\bsk-[A-Za-z0-9]{24,}")),
+              ("SLACK_TOKEN", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}")),
+              ("PRIVATE_KEY", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+          ]
+          vessel_marker_pats = [
+              re.compile(r"\bM\s*/\s*V\b", re.I),
+              re.compile(r"\bM\.V\.", re.I),
+              re.compile(r"\bMV\s+[A-Z0-9]{2,}"),
+              re.compile(r"\btàu\s+[A-Z]{2,}"),
+              re.compile(r"\bIMO\s*\d{7}\b", re.I),
+          ]
+
+          text_exts = {".py", ".sh", ".yml", ".yaml", ".json", ".md", ".html", ".css", ".js", ".gs", ".txt"}
+          for path in sorted(root.rglob("*")):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              if path.suffix.lower() not in text_exts:
+                  continue
+              rel = path.relative_to(root).as_posix()
+              content = path.read_text(encoding="utf-8", errors="ignore")
+              for label, pat in secret_pats:
+                  if pat.search(content):
+                      errors.append(f"SECRET_LEAK ({label}) in {rel}")
+              if rel.startswith(("reels/", "templates/", ".github/workflows/")):
+                  for pat in vessel_marker_pats:
+                      if pat.search(content):
+                          errors.append(f"OPSEC_VESSEL_MARKER ({pat.pattern}) in {rel}")
+
+          for vm_file in ("scripts/vieneu_tts_worker.py", "scripts/vm_render_reel.py"):
+              low = (root / vm_file).read_text(encoding="utf-8").lower()
+              for banned in ("/tmp", "gtts", "edge-tts", "edge_tts", "playwright", "chromium", "puppeteer"):
+                  if banned in low:
+                      errors.append(f"POLICY_VIOLATION ({banned!r}) in {vm_file}")
+
+          wf = yaml.safe_load((root / ".github/workflows/nw-reel-v2.yml").read_text(encoding="utf-8"))
+          triggers = wf.get(True) or wf.get("on") or {}
+          if "repository_dispatch" in triggers:
+              errors.append("SSOT_VIOLATION: nw-reel-v2.yml must not enable repository_dispatch")
+          if "workflow_dispatch" not in triggers:
+              errors.append("SSOT_VIOLATION: nw-reel-v2.yml missing manual workflow_dispatch fallback")
+
+          if errors:
+              for err in errors:
+                  print("ERROR:", err, file=sys.stderr)
+              sys.exit(1)
+          print("OPSEC_SECRET_SSOT_SCAN: PASS")
+          PY
+
+      - name: Run vn_tts_guard self-test
+        run: python3 scripts/vn_tts_guard.py --self-test
+
+      - name: Run Pure VM pipeline test suite
+        run: |
+          mkdir -p "${RUNNER_TEMP}/nw_ci_tmp" "${RUNNER_TEMP}/nw_ci_vieneu"
+          TMPDIR="${RUNNER_TEMP}/nw_ci_tmp" VIENEU_CACHE_DIR="${RUNNER_TEMP}/nw_ci_vieneu" python3 scripts/test_vm_pipeline.py

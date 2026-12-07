@@ -27,21 +27,27 @@ Mẫu đầy đủ đã chạy thật: `NW_REEL_V2_EXAMPLE.json` (bản tin Giá
 
 ## `display` và `tts`
 - `display`: câu hiện chữ karaoke trên màn hình (viết chuẩn: Urê, DAP, 12/11, 620–640K).
+- **Quy chuẩn USD quốc tế (`$` đứng trước số):** mọi giá trị USD hiển thị trong `display`, `rate`, `price`, `value`, `badge.value`, `rows`, `bars`, `stats` dùng dấu `$` đứng trước và dấu phẩy ngăn hàng nghìn, ví dụ `"$2,480"`, `"$2,150"`, `"$420"`, `"$2,480.50"` (KHÔNG viết `"2.480 USD"` hoặc xuống dòng `"2.480\nUSD"`). Engine tự động chuẩn hóa qua `format_usd_display()`, vẫn giữ nguyên các số không phải USD (`"2,4 triệu"`, `"+2,7%"`, `"2,3 ngày"`) và nhãn đơn vị (`"Cước tham chiếu (USD / 40ft)"`, `"USD / container"`).
 - `tts`: cùng câu nhưng **viết theo cách đọc** cho giọng Việt: `New Way Logistics`, `U rê`, `Đê A Pê`, `Ka li`,
   `Nờ Pê Ka`, `mười hai tháng mười một`, `sáu trăm hai mươi đến sáu trăm bốn mươi nghìn đồng`, `đô la Mỹ một tấn`,
-  `phần trăm`. Không viết tắt, không ký hiệu (/, %, –, K, USD) trong `tts`.
+  `phần trăm`. Không viết tắt, không ký hiệu (/, %, –, K, USD, $) trong `tts`. Engine tuyệt đối KHÔNG biến đổi `tts`.
 
-## 6 kiểu slide (giới hạn ký tự trong ngoặc)
+## Các kiểu slide & quy chuẩn hiển thị 1 dòng (giới hạn ký tự trong ngoặc)
 | type | Trường riêng |
 |---|---|
 | `hero` | `kicker`(48) `headline`(60) `highlight`(48) `sub`(110) `chips`[≤4]: `name`(16) `trend` `label`(24) |
 | `bullets` | `kicker` `headline` `highlight` · `badge`: `label`(40) `value`(22) · `bullets`[≤4]: `icon`(1 ký tự) `text`(90) `note`(70) |
 | `price_table` | `kicker` `headline` `highlight` `table_title`(40) `unit`(30) · `rows`[1–6]: `name`(32) `note`(40) `price`(16) `trend` `label`(20) `part`(0/1/2: dòng sáng lên theo câu nào) |
+| `freight_chart` / `bar_ranking` | `kicker` `headline` `highlight` `chart_title`(48) `unit`(28) · `bars`[≤4]: `route`(40) `note`(44) `rate`(20) `pct`(15–100) `trend` `label`(20) |
 | `stats` | `kicker` `headline` `highlight` · `stats`[≤3]: `label`(28) `note`(40) `value`(10) `unit`(14) `delta`(10) `dir` |
 | `steps` | `kicker` `headline` `highlight` · `steps`[≤4]: `title`(70) `note`(70) |
 | `cta` | `tagline`(110) `note`(90) — logo + handle `newwaylogisticsjsc` + nút Follow tự có |
 
 - `trend` / `dir`: `up` | `down` | `flat`. `headline` ngắn (2–5 từ), `highlight` là cụm nhấn màu cam.
+- **Tách dòng rõ ràng (0% rớt chữ mồ côi):**
+  - `headline` và `highlight` luôn tách 2 dòng riêng biệt vừa khít 1 dòng (tự co chữ nếu dài), ví dụ: `"Ba yếu tố"` / `"dẫn dắt giá cước"`, `"So sánh cước"` / `"các tuyến chủ lực"`, `"Điểm nhấn"` / `"sản lượng cảng biển"`.
+  - Trong `freight_chart` và `price_table`, `route`/`name` (dòng 1) và `note` (dòng 2) xếp chồng theo chiều dọc trên từng dòng riêng biệt (không ghép chung 1 dòng), ví dụ `"TP. HCM → Trung Quốc"` (dòng 1) / `"Xuyên Thái Bình Dương"` (dòng 2). Trong nhãn bảng/biểu đồ (KHÔNG trong `tts`), `"TP. Hồ Chí Minh"` / `"Thành phố Hồ Chí Minh"` được rút gọn thành `"TP. HCM"`.
+  - Giá USD (`"$2,480"`) và nhãn xu hướng (`"Đi ngang"`, `"+2,7%"`) luôn khóa `nowrap` trên 1 dòng.
 - Thêm `"align": "top"` nếu slide nhiều nội dung.
 
 ## Thư viện nền `bg` (chọn mỗi slide 1 ảnh, không lặp liền nhau)
