@@ -448,8 +448,26 @@ def active_focus_at(sched: list[float], t: float) -> int:
     return idx
 
 
+def is_silent_cta_slide(slide: dict[str, Any], slide_timing: dict[str, Any] | None = None) -> bool:
+    """Return True when a CTA slide runs in Silent CTA mode (no voiceover / no karaoke box)."""
+    if slide.get("type") != "cta":
+        return False
+    if slide.get("silent"):
+        return True
+    if slide_timing is not None:
+        return bool(slide_timing.get("silent")) or not bool(slide_timing.get("parts"))
+    return not bool(slide.get("parts"))
+
+
 def karaoke_state_at(timings: dict[str, Any], t: float) -> tuple[str, list[str], int]:
-    all_parts = [p for sl in timings["slides"] for p in sl["parts"]]
+    slides = timings.get("slides") or []
+    for sl in slides:
+        if "start_s" in sl and "end_s" in sl:
+            if float(sl["start_s"]) <= t < float(sl["end_s"]) and (sl.get("silent") or not (sl.get("parts") or [])):
+                return "", [], 0
+    all_parts = [p for sl in slides for p in (sl.get("parts") or [])]
+    if not all_parts:
+        return "", [], 0
     part = None
     for p in all_parts:
         if float(p["start_s"]) <= t < float(p["end_s"]):
@@ -1639,54 +1657,57 @@ def paint_karaoke_and_progress(
     progress01: float,
     theme_name: str,
     assets: AssetPack,
+    *,
+    show_karaoke: bool = True,
 ) -> Image.Image:
     """Clone cached static overlay and paint word-synced karaoke box + progress bar."""
     theme = THEMES.get(theme_name, THEMES["market_orange"])
     frame = base_overlay.copy()
     draw = ImageDraw.Draw(frame, "RGBA")
 
-    # Karaoke card
-    kx0, ky0, kx1, ky1 = 56, 1488, 1024, 1708
-    draw.rounded_rectangle((kx0, ky0, kx1, ky1), radius=30, fill=(4, 11, 19, 226), outline=(255, 255, 255, 42), width=2)
+    if show_karaoke:
+        # Karaoke card
+        kx0, ky0, kx1, ky1 = 56, 1488, 1024, 1708
+        draw.rounded_rectangle((kx0, ky0, kx1, ky1), radius=30, fill=(4, 11, 19, 226), outline=(255, 255, 255, 42), width=2)
 
-    f_k = assets.sans(800, 42)
-    max_line_w = 880
-    space_w = _text_w(f_k, " ")
-    wrapped: list[list[tuple[int, str, float]]] = []
-    cur_line: list[tuple[int, str, float]] = []
-    cur_w = 0.0
-    for idx, raw_w in enumerate(words):
-        w = sanitize_text_for_font(raw_w)
-        ww = _text_w(f_k, w)
-        add_w = ww if not cur_line else (space_w + ww)
-        if cur_line and cur_w + add_w > max_line_w:
-            wrapped.append(cur_line)
-            cur_line = [(idx, w, ww)]
-            cur_w = ww
-        else:
-            cur_line.append((idx, w, ww))
-            cur_w += add_w
-    if cur_line:
-        wrapped.append(cur_line)
-    wrapped = wrapped[:3]
-
-    line_h = 58
-    total_h = len(wrapped) * line_h
-    start_y = ky0 + (ky1 - ky0 - total_h) // 2
-    for row_idx, row_words in enumerate(wrapped):
-        row_w = sum(item[2] for item in row_words) + space_w * max(0, len(row_words) - 1)
-        wx = (WIDTH - row_w) / 2.0
-        wy = start_y + row_idx * line_h
-        for wi, wtxt, ww in row_words:
-            if wi == active_word_idx:
-                draw.rounded_rectangle((int(wx - 4), int(wy + 34), int(wx + ww + 4), int(wy + 49)), radius=4, fill=(*theme["accent"], 255))
-                col = (255, 255, 255, 255)
-            elif wi < active_word_idx:
-                col = (248, 250, 252, 255)
+        f_k = assets.sans(800, 42)
+        max_line_w = 880
+        space_w = _text_w(f_k, " ")
+        wrapped: list[list[tuple[int, str, float]]] = []
+        cur_line: list[tuple[int, str, float]] = []
+        cur_w = 0.0
+        for idx, raw_w in enumerate(words):
+            w = sanitize_text_for_font(raw_w)
+            ww = _text_w(f_k, w)
+            add_w = ww if not cur_line else (space_w + ww)
+            if cur_line and cur_w + add_w > max_line_w:
+                wrapped.append(cur_line)
+                cur_line = [(idx, w, ww)]
+                cur_w = ww
             else:
-                col = (248, 250, 252, 145)
-            draw.text((int(wx), int(wy)), wtxt, font=f_k, fill=col)
-            wx += ww + space_w
+                cur_line.append((idx, w, ww))
+                cur_w += add_w
+        if cur_line:
+            wrapped.append(cur_line)
+        wrapped = wrapped[:3]
+
+        line_h = 58
+        total_h = len(wrapped) * line_h
+        start_y = ky0 + (ky1 - ky0 - total_h) // 2
+        for row_idx, row_words in enumerate(wrapped):
+            row_w = sum(item[2] for item in row_words) + space_w * max(0, len(row_words) - 1)
+            wx = (WIDTH - row_w) / 2.0
+            wy = start_y + row_idx * line_h
+            for wi, wtxt, ww in row_words:
+                if wi == active_word_idx:
+                    draw.rounded_rectangle((int(wx - 4), int(wy + 34), int(wx + ww + 4), int(wy + 49)), radius=4, fill=(*theme["accent"], 255))
+                    col = (255, 255, 255, 255)
+                elif wi < active_word_idx:
+                    col = (248, 250, 252, 255)
+                else:
+                    col = (248, 250, 252, 145)
+                draw.text((int(wx), int(wy)), wtxt, font=f_k, fill=col)
+                wx += ww + space_w
 
     # Progress bar
     px0, py0, px1, py1 = 56, 1740, 1024, 1750
@@ -1707,23 +1728,36 @@ def render_slide_frame(
     progress01: float = 0.5,
     assets: AssetPack | None = None,
     follow_on: bool = False,
+    slide_timing: dict[str, Any] | None = None,
 ) -> Image.Image:
     """Convenience single-frame renderer (composited over 2D blueprint or dark slate)."""
     pack = assets or AssetPack()
     spec_disp, _ = normalize_spec_display(spec)
-    theme_name = spec_disp["slides"][slide_idx].get("theme")
+    slide = spec_disp["slides"][slide_idx]
+    theme_name = slide.get("theme")
     if theme_name not in THEMES:
         theme_name = detect_theme(spec_disp)
     bg = build_blueprint_backdrop(theme_name)
     ov = render_static_overlay(spec_disp, slide_idx, active_focus_idx, pack, follow_on=follow_on, include_scrim=True)
-    if karaoke_state is None:
-        parts = spec_disp["slides"][slide_idx].get("parts") or []
+    silent_cta = is_silent_cta_slide(slide, slide_timing)
+    if silent_cta:
+        words, active_w = [], 0
+    elif karaoke_state is None:
+        parts = slide.get("parts") or []
         disp = str(parts[0].get("display") or parts[0].get("tts") or "") if parts else ""
         words = disp.split()
         active_w = min(len(words) - 1, 2) if words else 0
     else:
         words, active_w = karaoke_state
-    ov_full = paint_karaoke_and_progress(ov, words, active_w, progress01, theme_name, pack)
+    ov_full = paint_karaoke_and_progress(
+        ov,
+        words,
+        active_w,
+        progress01,
+        theme_name,
+        pack,
+        show_karaoke=not silent_cta,
+    )
     return Image.alpha_composite(bg, ov_full).convert("RGB")
 
 
@@ -1929,6 +1963,7 @@ def _render_slide_chunk(
 
         static_cache: dict[tuple[int, bool], Image.Image] = {}
         ov_entries: list[tuple[Path, float]] = []
+        silent_cta = is_silent_cta_slide(slide, sl_t)
         for k, ev_t in enumerate(events):
             next_t = events[k + 1] if k + 1 < len(events) else en
             dur_k = max(1.0 / FPS, next_t - ev_t)
@@ -1939,9 +1974,20 @@ def _render_slide_chunk(
                 static_cache[cache_key] = render_static_overlay(
                     spec, slide_idx, focus_idx, assets, follow_on=follow_on, include_scrim=True
                 )
-            _, words, act_w = karaoke_state_at(timings, ev_t + 0.002)
+            if silent_cta:
+                words, act_w = [], 0
+            else:
+                _, words, act_w = karaoke_state_at(timings, ev_t + 0.002)
             prog01 = min(1.0, max(0.0, ev_t / max(0.001, total_s)))
-            ov_img = paint_karaoke_and_progress(static_cache[cache_key], words, act_w, prog01, theme_name, assets)
+            ov_img = paint_karaoke_and_progress(
+                static_cache[cache_key],
+                words,
+                act_w,
+                prog01,
+                theme_name,
+                assets,
+                show_karaoke=not silent_cta,
+            )
             ov_path = slide_tmp / f"ov_{k:04d}.png"
             ov_img.save(ov_path, format="PNG", compress_level=1)
             ov_entries.append((ov_path, dur_k))

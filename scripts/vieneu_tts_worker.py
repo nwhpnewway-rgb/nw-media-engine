@@ -517,6 +517,11 @@ def synthesize_spec_to_master(
     infer_t0 = time.perf_counter()
     for si, sl in enumerate(spec["slides"]):
         parts = sl.get("parts") or []
+        is_silent_cta = sl.get("type") == "cta" and bool(sl.get("silent"))
+        if is_silent_cta:
+            if parts:
+                raise ValueError(f"Slide {si + 1}: silent cta must have empty parts")
+            continue
         if not parts:
             raise ValueError(f"Slide {si + 1} has no parts")
         for p in parts:
@@ -555,8 +560,14 @@ def synthesize_spec_to_master(
     k = 0
     for si, sl in enumerate(spec["slides"]):
         st = 0.0 if si == 0 else t
+        parts = sl.get("parts") or []
+        if sl.get("type") == "cta" and not parts:
+            raw_h = sl.get("hold_s")
+            hold = max(1.5, min(5.0, float(2.8 if (raw_h is None or raw_h == "") else raw_h)))
+            t = st + hold
+            slides_timing.append({"start_s": round(st, 3), "end_s": round(t, 3), "parts": [], "silent": True})
+            continue
         plist: list[dict[str, Any]] = []
-        parts = sl["parts"]
         for pi, p in enumerate(parts):
             d = part_durs[k]
             p_start = t
@@ -577,7 +588,8 @@ def synthesize_spec_to_master(
 
     total_s = round(math.ceil(t * FPS) / FPS, 3)
     slides_timing[-1]["end_s"] = total_s
-    slides_timing[-1]["parts"][-1]["end_s"] = total_s
+    if slides_timing[-1]["parts"]:
+        slides_timing[-1]["parts"][-1]["end_s"] = total_s
 
     total_samples = int(round(total_s * OUTPUT_SR))
     master_buf = np.zeros(total_samples, dtype=np.float32)
