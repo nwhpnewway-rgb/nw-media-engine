@@ -17,6 +17,7 @@ Usage:  python3 scripts/reel_spec.py IN.json OUT.json [--reel-id ID]
 Exit 0 = OK (OUT written, warnings on stderr) · exit 1 = rejected (reasons on stderr).
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -301,18 +302,40 @@ def sanitize(raw, reel_id=None):
         elif typ == "cta":
             o["tagline"] = s(sl.get("tagline"), 120, f"{f}.tagline", warn)
             o["note"] = s(sl.get("note"), 100, f"{f}.note", warn)
+            raw_silent = sl.get("silent")
+            if raw_silent is not None:
+                if bool(raw_silent):
+                    o["silent"] = True
+                elif isinstance(raw_silent, bool):
+                    o["silent"] = False
+            raw_hold = sl.get("hold_s")
+            if raw_hold is not None:
+                if isinstance(raw_hold, bool) or not isinstance(raw_hold, (int, float)):
+                    raise Reject(f"{f}.hold_s phải là số (1.5-5.0)")
+                hold_val = float(raw_hold)
+                if not math.isfinite(hold_val):
+                    raise Reject(f"{f}.hold_s phải là số hữu hạn (1.5-5.0)")
+                o["hold_s"] = round(min(5.0, max(1.5, hold_val)), 3)
+            elif o.get("silent"):
+                o["hold_s"] = 2.8
 
         parts = sl.get("parts")
-        if not isinstance(parts, list) or not (1 <= len(parts) <= MAX_PARTS_PER_SLIDE):
-            raise Reject(f"{f}.parts cần 1-{MAX_PARTS_PER_SLIDE} câu")
-        o["parts"] = []
-        for j, p in enumerate(parts):
-            if not isinstance(p, dict):
-                raise Reject(f"{f}.parts[{j}] không hợp lệ")
-            d = s(p.get("display"), MAX_PART_CHARS, f"{f}.parts[{j}].display", warn, required=True)
-            t = s(p.get("tts") or p.get("display"), MAX_PART_CHARS, f"{f}.parts[{j}].tts", warn, required=True)
-            total_tts += len(t)
-            o["parts"].append({"display": d, "tts": t})
+        if typ == "cta" and o.get("silent"):
+            if parts is None or (isinstance(parts, list) and len(parts) == 0):
+                o["parts"] = []
+            else:
+                raise Reject(f"{f}.parts phải rỗng khi cta có silent=true")
+        else:
+            if not isinstance(parts, list) or not (1 <= len(parts) <= MAX_PARTS_PER_SLIDE):
+                raise Reject(f"{f}.parts cần 1-{MAX_PARTS_PER_SLIDE} câu")
+            o["parts"] = []
+            for j, p in enumerate(parts):
+                if not isinstance(p, dict):
+                    raise Reject(f"{f}.parts[{j}] không hợp lệ")
+                d = s(p.get("display"), MAX_PART_CHARS, f"{f}.parts[{j}].display", warn, required=True)
+                t = s(p.get("tts") or p.get("display"), MAX_PART_CHARS, f"{f}.parts[{j}].tts", warn, required=True)
+                total_tts += len(t)
+                o["parts"].append({"display": d, "tts": t})
         out["slides"].append(o)
 
     if out["slides"][-1]["type"] != "cta":
@@ -346,7 +369,15 @@ def sanitize(raw, reel_id=None):
     tpl_id = raw.get("_template_id")
     if isinstance(tpl_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{3,64}", tpl_id):
         out["_template_id"] = tpl_id
-    out["_meta"] = {"tts_chars": total_tts, "est_seconds": round(total_tts / 19 + 0.5 * len(out["slides"]) + 1.6, 1)}
+    silent_hold_s = sum(
+        float(sl.get("hold_s") or 2.8)
+        for sl in out["slides"]
+        if sl.get("type") == "cta" and sl.get("silent")
+    )
+    out["_meta"] = {
+        "tts_chars": total_tts,
+        "est_seconds": round(total_tts / 19 + 0.5 * len(out["slides"]) + 1.6 + silent_hold_s, 1),
+    }
     return out, warn
 
 

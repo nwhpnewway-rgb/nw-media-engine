@@ -732,13 +732,30 @@
 
     // ---------- Karaoke + Spoken Word State ----------
     const kara = document.getElementById('kara');
+    const karaBox = kara ? kara.parentElement : null;
     const prog = document.getElementById('prog');
     let kKey = '';
-    function karaokeAt(t) {
+    function karaokeAt(t, slideIdx) {
+      const idx = typeof slideIdx === 'number' ? slideIdx : slideIndexAt(t);
+      const curSl = T.slides[idx];
+      const curSpec = (spec.slides && spec.slides[idx]) || {};
+      const isSilentCta = curSpec.type === 'cta' && (
+        Boolean(curSpec.silent)
+        || Boolean(curSl && curSl.silent)
+        || !(curSl && Array.isArray(curSl.parts) && curSl.parts.length > 0)
+      );
+      if (isSilentCta) {
+        if (karaBox) karaBox.style.display = 'none';
+        if (kara) kara.innerHTML = '';
+        kKey = '';
+        return { part: null, spokenNorm: '', prog01: 1 };
+      }
+      if (karaBox && karaBox.style.display === 'none') karaBox.style.display = '';
       let part = null;
-      for (const sl of T.slides) for (const p of sl.parts) if (t >= p.start_s && t < p.end_s) part = p;
+      for (const sl of T.slides) for (const p of (sl.parts || [])) if (t >= p.start_s && t < p.end_s) part = p;
       if (!part) {
-        const all = T.slides.flatMap((s) => s.parts);
+        const all = T.slides.flatMap((s) => s.parts || []);
+        if (!all.length) return { part: null, spokenNorm: '', prog01: 1 };
         part = t < all[0].start_s ? all[0] : all[all.length - 1];
       }
       const key = part.start_s + '';
@@ -812,8 +829,9 @@
     //   3) Clean color change only (ZERO bouncing / strobing)
     function computeWordTimeline(slideTiming) {
       const stream = [];
-      for (let pi = 0; pi < slideTiming.parts.length; pi++) {
-        const part = slideTiming.parts[pi];
+      const slParts = (slideTiming && slideTiming.parts) || [];
+      for (let pi = 0; pi < slParts.length; pi++) {
+        const part = slParts[pi];
         const words = part.display.split(/\s+/).filter(Boolean);
         const weights = words.map((x) => Math.max(2, x.replace(/[^\p{L}\p{N}]/gu, '').length + 1));
         const tot = weights.reduce((a, b) => a + b, 0) || 1;
@@ -910,7 +928,7 @@
       prog.style.width = (Math.min(1, t / TOTAL) * 100).toFixed(2) + '%';
       rootEl.style.setProperty('--pulse', '0.75');
 
-      karaokeAt(t);
+      karaokeAt(t, i);
       const s = T.slides[i], el = slideEls[i];
       if (!s || !el) return;
 
@@ -921,7 +939,7 @@
       if (rootEl.style.getPropertyValue('--bg-darken') !== activeDarken) rootEl.style.setProperty('--bg-darken', activeDarken);
 
       const local = (t - s.start_s) / Math.max(0.001, s.end_s - s.start_s);
-      const curPartIdx = s.parts.findIndex((p) => t >= p.start_s && t < p.end_s);
+      const curPartIdx = (s.parts || []).findIndex((p) => t >= p.start_s && t < p.end_s);
       const activePart = curPartIdx >= 0 ? (curPartIdx + 1) : (local < 0.5 ? 1 : 2);
 
       const focusItems = Array.from(el.querySelectorAll('.focusable'));

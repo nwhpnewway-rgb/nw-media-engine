@@ -54,8 +54,16 @@ def load_spec(path):
     spec = json.loads(Path(path).read_text(encoding="utf-8"))
     assert spec.get("slides"), "spec has no slides"
     for i, s in enumerate(spec["slides"], 1):
-        assert s.get("parts"), f"slide {i} has no parts"
-        for p in s["parts"]:
+        is_silent_cta = s.get("type") == "cta" and bool(s.get("silent"))
+        parts = s.get("parts")
+        if is_silent_cta:
+            if parts is None:
+                s["parts"] = []
+                parts = []
+            assert isinstance(parts, list) and len(parts) == 0, f"slide {i}: silent cta must have empty parts"
+        else:
+            assert parts, f"slide {i} has no parts"
+        for p in parts:
             assert p.get("display") and p.get("tts"), f"slide {i}: part needs display + tts"
             assert "\n" not in p["tts"], "tts must be single-line"
     return spec
@@ -64,7 +72,7 @@ def load_spec(path):
 def flat_parts(spec):
     out = []
     for si, s in enumerate(spec["slides"]):
-        for pi, p in enumerate(s["parts"]):
+        for pi, p in enumerate(s.get("parts") or []):
             out.append({"index": len(out), "slide": si, "part": pi, "display": p["display"].strip(), "tts": p["tts"].strip()})
     return out
 
@@ -111,12 +119,19 @@ def build_timings(spec, durations):
     n_sl = len(spec["slides"])
     for si, s in enumerate(spec["slides"]):
         st = 0.0 if si == 0 else t
+        sl_parts = s.get("parts") or []
+        if s.get("type") == "cta" and not sl_parts:
+            raw_h = s.get("hold_s")
+            hold = max(1.5, min(5.0, float(2.8 if (raw_h is None or raw_h == "") else raw_h)))
+            t = st + hold
+            slides.append({"start_s": round(st, 3), "end_s": round(t, 3), "parts": [], "silent": True})
+            continue
         plist = []
-        for pi, _ in enumerate(s["parts"]):
+        for pi, _ in enumerate(sl_parts):
             d = durations[k]
             p_start = t
             speech_end = t + d
-            last_in_slide = pi == len(s["parts"]) - 1
+            last_in_slide = pi == len(sl_parts) - 1
             pause = (TAIL if si == n_sl - 1 else INTER) if last_in_slide else INTRA
             t = speech_end + pause
             plist.append({"start_s": round(p_start, 3), "speech_end_s": round(speech_end, 3), "end_s": round(t, 3),
@@ -125,7 +140,8 @@ def build_timings(spec, durations):
         slides.append({"start_s": round(st, 3), "end_s": round(t, 3), "parts": plist})
     total = math.ceil(t * FPS) / FPS
     slides[-1]["end_s"] = round(total, 3)
-    slides[-1]["parts"][-1]["end_s"] = round(total, 3)
+    if slides[-1]["parts"]:
+        slides[-1]["parts"][-1]["end_s"] = round(total, 3)
     return {"fps": FPS, "total_s": round(total, 3), "lead_in": LEAD_IN, "intra": INTRA, "inter": INTER, "tail": TAIL,
             "slides": slides}
 
@@ -140,7 +156,7 @@ def cmd_assemble(a):
     buf = bytearray()
     k = 0
     for s in tm["slides"]:
-        for p in s["parts"]:
+        for p in s.get("parts") or []:
             pos = int(round(p["start_s"] * SR)) * 2
             if len(buf) < pos:
                 buf.extend(b"\x00" * (pos - len(buf)))

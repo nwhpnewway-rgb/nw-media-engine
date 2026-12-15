@@ -1795,6 +1795,372 @@ def test_pillow_usd_compact_and_single_line_fit() -> None:
     print("PASS test_pillow_usd_compact_and_single_line_fit")
 
 
+def test_silent_cta_mode(work_dir: Path) -> None:
+    """Verify Silent CTA mode (Item #177 / NWL #176) and 100% legacy spoken CTA compatibility."""
+    import copy
+
+    good_tts = (
+        "Tại cảng Hải Phòng, sản lượng hàng hóa đạt mười hai ngàn tiu mỗi tuần, "
+        "tăng hai phảy bảy phần trăm so với cùng kỳ tháng trước nhờ tuyến kết nối mới."
+    )
+    good_tts_2 = (
+        "Phân hỗn hợp nờ pê ka hiệu ba con cò giữ giá ổn định tại khu vực Đồng bằng sông Cửu Long, "
+        "đáp ứng ba phần tư nhu cầu vận chuyển đường thủy nội địa của doanh nghiệp."
+    )
+    good_tts_3 = (
+        "Doanh nghiệp xuất nhập khẩu tại Thành phố Hồ Chí Minh chủ động đặt chỗ vận tải đa phương thức "
+        "để tối ưu chi phí kho bãi và bảo đảm tiến độ giao nhận hàng hóa an toàn."
+    )
+    spoken_cta_tts = (
+        "Theo dõi kênh của New Way Logistics để cập nhật bản tin thị trường vận tải biển mỗi tuần."
+    )
+
+    def _base_spec(cta_slide: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "schema": "nw-reel-v2",
+            "reel_id": "TEST_SILENT_CTA_177",
+            "title": "Bản tin vận tải biển tuần mới",
+            "voice": "vi_male_nhat_phong",
+            "template_id": "TPL_04_LOGISTICS_KNOWLEDGE_2D",
+            "bgm_mood": "news_cnn",
+            "source_note": "Nguồn: Hải quan & NEWWAY Logistics",
+            "sources": [
+                {"name": "Cục Hàng hải", "url": "https://example.com/a"},
+                {"name": "NEWWAY Desk", "url": "https://example.com/b"},
+            ],
+            "slides": [
+                {
+                    "type": "hero",
+                    "bg": "port_aerial",
+                    "kicker": "Hải Phòng",
+                    "headline": "Sản lượng container tăng",
+                    "highlight": "Hải Phòng bứt phá",
+                    "chips": [{"name": "Hải Phòng", "trend": "up", "label": "+2,7%"}],
+                    "parts": [
+                        {"display": "Tại Hải Phòng, sản lượng đạt 12.000 TEU tăng 2,7%.", "tts": good_tts},
+                        {"display": "Tuyến vận tải đa phương thức duy trì nhịp tăng trưởng ổn định.", "tts": good_tts_2},
+                    ],
+                },
+                {
+                    "type": "bullets",
+                    "bg": "container_terminal",
+                    "kicker": "ĐBSCL",
+                    "headline": "Kết nối đường thủy nội địa",
+                    "bullets": [{"icon": "▸", "text": "NPK Ba Con Cò ổn định", "note": "Tây Nam Bộ"}],
+                    "parts": [
+                        {"display": "Phân NPK Ba Con Cò giữ nhịp ổn định tại ĐBSCL.", "tts": good_tts_2},
+                        {"display": "Doanh nghiệp tại TP. HCM tối ưu kho bãi và giao nhận.", "tts": good_tts_3},
+                    ],
+                },
+                {
+                    "type": "stats",
+                    "bg": "barge_tug",
+                    "kicker": "TP. HCM",
+                    "headline": "Chỉ số vận tải khu vực",
+                    "stats": [{"label": "Sản lượng", "value": "12.000", "unit": "TEU", "delta": "+2,7%", "dir": "up"}],
+                    "parts": [
+                        {"display": "Chỉ số vận tải tại TP. HCM tăng 2,7% đạt 3/4 kế hoạch.", "tts": good_tts_3},
+                        {"display": "Cảng Hải Phòng giữ ổn định 12.000 TEU mỗi tuần.", "tts": good_tts},
+                    ],
+                },
+                cta_slide,
+            ],
+        }
+
+    # 1. Legacy spoken CTA: 100% backward compatible (no silent / hold_s keys injected)
+    legacy_cta = {
+        "type": "cta",
+        "bg": "port_cranes_sunset",
+        "tagline": "Vận tải đa phương thức NEWWAY Logistics",
+        "note": "Theo dõi @newwaylogisticsjsc mỗi tuần",
+        "parts": [{"display": "Theo dõi NEWWAY Logistics mỗi tuần.", "tts": spoken_cta_tts}],
+    }
+    legacy_san, legacy_warn = reel_spec.sanitize(_base_spec(legacy_cta))
+    assert legacy_warn == [], f"Unexpected legacy CTA warnings: {legacy_warn}"
+    assert "silent" not in legacy_san["slides"][-1]
+    assert "hold_s" not in legacy_san["slides"][-1]
+    assert len(legacy_san["slides"][-1]["parts"]) == 1
+    guard_legacy = vn_tts_guard.audit_spec(legacy_san, require_geo=False)
+    assert guard_legacy["pass"] and guard_legacy["error_count"] == 0 and guard_legacy["warning_count"] == 0
+
+    legacy_flat = reel_v2.flat_parts(legacy_san)
+    assert len(legacy_flat) == 7
+    legacy_tm = reel_v2.build_timings(legacy_san, [2.0] * len(legacy_flat))
+    assert "silent" not in legacy_tm["slides"][-1]
+    assert len(legacy_tm["slides"][-1]["parts"]) == 1
+    assert legacy_tm["slides"][-1]["parts"][-1]["end_s"] == legacy_tm["total_s"]
+
+    # 2. Silent CTA with explicit hold_s=2.8 and parts=[]
+    silent_cta = {
+        "type": "cta",
+        "bg": "port_cranes_sunset",
+        "tagline": "Vận tải đa phương thức NEWWAY Logistics",
+        "note": "Theo dõi @newwaylogisticsjsc mỗi tuần",
+        "silent": True,
+        "hold_s": 2.8,
+        "parts": [],
+    }
+    silent_san, silent_warn = reel_spec.sanitize(_base_spec(silent_cta))
+    assert silent_warn == [], f"Unexpected silent CTA warnings: {silent_warn}"
+    cta_out = silent_san["slides"][-1]
+    assert cta_out["silent"] is True
+    assert cta_out["hold_s"] == 2.8
+    assert cta_out["parts"] == []
+    guard_silent = vn_tts_guard.audit_spec(silent_san, require_geo=False)
+    assert guard_silent["pass"] and guard_silent["error_count"] == 0 and guard_silent["warning_count"] == 0
+
+    # 3. Silent CTA with omitted parts and omitted/None hold_s -> defaults to parts=[], hold_s=2.8
+    for hold_variant in ({}, {"hold_s": None}):
+        omitted_cta = {
+            "type": "cta",
+            "bg": "port_cranes_sunset",
+            "tagline": "NEWWAY Logistics",
+            "note": "Cập nhật mỗi tuần",
+            "silent": True,
+            **hold_variant,
+        }
+        san_om, warn_om = reel_spec.sanitize(_base_spec(omitted_cta))
+        assert warn_om == [], f"Unexpected warnings for omitted silent CTA: {warn_om}"
+        assert san_om["slides"][-1]["silent"] is True
+        assert san_om["slides"][-1]["hold_s"] == 2.8
+        assert san_om["slides"][-1]["parts"] == []
+
+    # 4. hold_s clamping (1.5..5.0) & invalid non-numeric rejection
+    san_lo, _ = reel_spec.sanitize(_base_spec({**silent_cta, "hold_s": 0.4}))
+    assert san_lo["slides"][-1]["hold_s"] == 1.5
+    san_hi, _ = reel_spec.sanitize(_base_spec({**silent_cta, "hold_s": 9.9}))
+    assert san_hi["slides"][-1]["hold_s"] == 5.0
+    for bad_hold in ("fast", "2.8", True, [2.8], float("nan"), float("inf")):
+        try:
+            reel_spec.sanitize(_base_spec({**silent_cta, "hold_s": bad_hold}))
+            raise AssertionError(f"Expected Reject for invalid hold_s={bad_hold!r}")
+        except reel_spec.Reject:
+            pass
+
+    # 5. Fail-closed rejections: silent=True + non-empty parts, non-silent CTA empty parts, normal slide empty parts
+    try:
+        reel_spec.sanitize(_base_spec({**silent_cta, "parts": [{"display": "Xin chào.", "tts": "Xin chào."}]}))
+        raise AssertionError("Expected Reject when silent=True has non-empty parts")
+    except reel_spec.Reject:
+        pass
+
+    for non_silent_empty in (
+        {"type": "cta", "bg": "port_cranes_sunset", "tagline": "NW", "parts": []},
+        {"type": "cta", "bg": "port_cranes_sunset", "tagline": "NW", "silent": False, "parts": []},
+    ):
+        try:
+            reel_spec.sanitize(_base_spec(non_silent_empty))
+            raise AssertionError(f"Expected Reject for non-silent empty CTA: {non_silent_empty}")
+        except reel_spec.Reject:
+            pass
+
+    bad_normal = _base_spec(silent_cta)
+    bad_normal["slides"][1]["parts"] = []
+    bad_normal["slides"][1]["silent"] = True
+    try:
+        reel_spec.sanitize(bad_normal)
+        raise AssertionError("Expected Reject for normal slide with empty parts")
+    except reel_spec.Reject:
+        pass
+
+    # 6. reel_v2.load_spec, flat_parts, build_timings, cmd_assemble
+    scta_dir = work_dir / "silent_cta"
+    scta_dir.mkdir(parents=True, exist_ok=True)
+    spec_path = scta_dir / "silent_spec.json"
+    spec_path.write_text(json.dumps(silent_san, ensure_ascii=False, indent=2), encoding="utf-8")
+    loaded = reel_v2.load_spec(spec_path)
+    assert loaded["slides"][-1]["parts"] == []
+
+    # load_spec also accepts omitted parts on silent CTA, and rejects non-silent empty CTA / silent with non-empty parts
+    omitted_path = scta_dir / "silent_omitted.json"
+    omitted_raw = copy.deepcopy(silent_san)
+    del omitted_raw["slides"][-1]["parts"]
+    omitted_path.write_text(json.dumps(omitted_raw, ensure_ascii=False), encoding="utf-8")
+    assert reel_v2.load_spec(omitted_path)["slides"][-1]["parts"] == []
+
+    bad_load_path = scta_dir / "bad_non_silent_empty.json"
+    bad_load = copy.deepcopy(legacy_san)
+    bad_load["slides"][-1]["parts"] = []
+    bad_load_path.write_text(json.dumps(bad_load, ensure_ascii=False), encoding="utf-8")
+    try:
+        reel_v2.load_spec(bad_load_path)
+        raise AssertionError("Expected load_spec AssertionError for non-silent empty CTA")
+    except AssertionError:
+        pass
+
+    bad_silent_nonempty_path = scta_dir / "bad_silent_nonempty.json"
+    bad_s_ne = copy.deepcopy(legacy_san)
+    bad_s_ne["slides"][-1]["silent"] = True
+    bad_silent_nonempty_path.write_text(json.dumps(bad_s_ne, ensure_ascii=False), encoding="utf-8")
+    try:
+        reel_v2.load_spec(bad_silent_nonempty_path)
+        raise AssertionError("Expected load_spec AssertionError for silent CTA with non-empty parts")
+    except AssertionError:
+        pass
+
+    flat = reel_v2.flat_parts(loaded)
+    assert len(flat) == 6
+    assert all(p["slide"] < 3 for p in flat)
+
+    # build_timings checks (default 2.8, clamping 1.5..5.0)
+    durs = [2.0] * len(flat)
+    tm = reel_v2.build_timings(loaded, durs)
+    last_sl = tm["slides"][-1]
+    assert last_sl["parts"] == []
+    assert last_sl["silent"] is True
+    assert last_sl["end_s"] == tm["total_s"]
+    assert abs((last_sl["end_s"] - last_sl["start_s"]) - 2.8) <= (1.0 / reel_v2.FPS + 0.005)
+    prev_end = tm["slides"][-2]["end_s"]
+    assert abs(last_sl["start_s"] - prev_end) <= 0.002
+
+    clamped_lo_spec = copy.deepcopy(loaded)
+    clamped_lo_spec["slides"][-1]["hold_s"] = 0.2
+    tm_lo = reel_v2.build_timings(clamped_lo_spec, durs)
+    assert abs((tm_lo["slides"][-1]["end_s"] - tm_lo["slides"][-1]["start_s"]) - 1.5) <= (1.0 / reel_v2.FPS + 0.005)
+
+    clamped_hi_spec = copy.deepcopy(loaded)
+    clamped_hi_spec["slides"][-1]["hold_s"] = 8.0
+    tm_hi = reel_v2.build_timings(clamped_hi_spec, durs)
+    assert abs((tm_hi["slides"][-1]["end_s"] - tm_hi["slides"][-1]["start_s"]) - 5.0) <= (1.0 / reel_v2.FPS + 0.005)
+
+    # cmd_assemble synthetic WAV test confirming duration == total_s with trailing digital silence
+    chunks_dir = scta_dir / "chunks"
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+    for idx, _ in enumerate(flat):
+        wav = _make_speech_like_wave(seed=70 + idx, duration_s=1.8, sr=reel_v2.SR)
+        pcm = np.clip(np.round(wav * 32767.0), -32768, 32767).astype("<i2")
+        with wave.open(str(chunks_dir / f"chunk_{idx:02d}.wav"), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(reel_v2.SR)
+            wf.writeframes(pcm.tobytes())
+
+    asm_wav = scta_dir / "voice_assembled.wav"
+    asm_tm_path = scta_dir / "timings_assembled.json"
+    reel_v2.cmd_assemble(
+        argparse.Namespace(
+            spec=str(spec_path),
+            chunks_dir=str(chunks_dir),
+            out_wav=str(asm_wav),
+            out_timings=str(asm_tm_path),
+        )
+    )
+    asm_tm = json.loads(asm_tm_path.read_text(encoding="utf-8"))
+    with wave.open(str(asm_wav), "rb") as wf:
+        sr_out = wf.getframerate()
+        n_frames = wf.getnframes()
+        raw_pcm = np.frombuffer(wf.readframes(n_frames), dtype="<i2")
+    wav_dur = n_frames / float(sr_out)
+    assert abs(wav_dur - float(asm_tm["total_s"])) <= 0.002, (wav_dur, asm_tm["total_s"])
+    cta_start_idx = int(math.ceil(asm_tm["slides"][-1]["start_s"] * sr_out))
+    tail_pcm = raw_pcm[cta_start_idx:]
+    assert len(tail_pcm) >= int(2.7 * sr_out)
+    assert int(np.max(np.abs(tail_pcm))) == 0, "Expected pure silence during Silent CTA hold"
+
+    # Mix assembled silent-CTA WAV with real BGM to verify smooth fade-out to EOF
+    bgm_file = REPO_ROOT / "assets" / "bgm" / "news_cnn.mp3"
+    if bgm_file.is_file():
+        mixed_wav = scta_dir / "mixed_silent_cta.wav"
+        mix_res = mix_broadcast_audio.mix_broadcast(
+            asm_wav, bgm_file, float(asm_tm["total_s"]), mixed_wav, target_lufs=-14.0, bgm_rel_db=-10.5
+        )
+        assert mix_res["tail_gap_to_eof_s"] <= 0.15, mix_res
+        assert mix_res["output_lufs"] is not None and abs(mix_res["output_lufs"] - (-14.0)) <= 1.0, mix_res
+
+    # 7. vieneu_tts_worker.synthesize_spec_to_master handles Silent CTA without error
+    class _FakeVieneuSilent:
+        sample_rate = 24000
+
+        def __init__(self, precision: str = "int8", **kwargs: Any) -> None:
+            self.precision = precision
+
+        def infer(self, text: str, ref_audio: str | None = None, denoise: bool = True) -> tuple[np.ndarray, int]:
+            return _make_speech_like_wave(seed=len(text), duration_s=1.2, sr=24000), 24000
+
+    vt_wav = scta_dir / "vt_voice_48k.wav"
+    vt_tm_path = scta_dir / "vt_timings.json"
+    vt_meta = vieneu_tts_worker.synthesize_spec_to_master(
+        silent_san,
+        out_wav=vt_wav,
+        out_timings=vt_tm_path,
+        tmp_dir=scta_dir / "vt_tmp",
+        cache_dir=scta_dir / "vt_cache",
+        vieneu_cls=_FakeVieneuSilent,
+        repo_root=REPO_ROOT,
+    )
+    vt_tm = json.loads(vt_tm_path.read_text(encoding="utf-8"))
+    assert vt_meta["parts"] == 6
+    assert vt_tm["slides"][-1]["silent"] is True and vt_tm["slides"][-1]["parts"] == []
+    assert abs(vt_meta["audio_sec"] - float(vt_tm["total_s"])) <= 0.05
+
+    # 8. vm_render_reel karaoke skipping & frame verification
+    cta_mid_t = (asm_tm["slides"][-1]["start_s"] + asm_tm["slides"][-1]["end_s"]) / 2.0
+    k_key, k_words, k_act = vm_render_reel.karaoke_state_at(asm_tm, cta_mid_t)
+    assert (k_key, k_words, k_act) == ("", [], 0), (k_key, k_words, k_act)
+    # Spoken slide still produces karaoke words
+    _, sp_words, _ = vm_render_reel.karaoke_state_at(asm_tm, asm_tm["slides"][0]["parts"][0]["start_s"] + 0.3)
+    assert len(sp_words) > 0
+
+    assets = vm_render_reel.AssetPack()
+    frame_silent = vm_render_reel.render_slide_frame(
+        silent_san, 3, progress01=0.95, assets=assets, follow_on=True, slide_timing=asm_tm["slides"][-1]
+    )
+    frame_spoken = vm_render_reel.render_slide_frame(
+        legacy_san, 3, progress01=0.95, assets=assets, follow_on=True, slide_timing=legacy_tm["slides"][-1]
+    )
+    # Build exact expected no-karaoke reference for silent CTA
+    theme_name = vm_render_reel.detect_theme(silent_san)
+    bg_ref = vm_render_reel.build_blueprint_backdrop(theme_name)
+    ov_ref = vm_render_reel.render_static_overlay(silent_san, 3, 0, assets, follow_on=True, include_scrim=True)
+    ov_no_kara = vm_render_reel.paint_karaoke_and_progress(
+        ov_ref, [], 0, 0.95, theme_name, assets, show_karaoke=False
+    )
+    frame_ref = Image.alpha_composite(bg_ref, ov_no_kara).convert("RGB")
+
+    # Karaoke box region: (56, 1488, 1024, 1708)
+    kara_box = (56, 1488, 1024, 1708)
+    arr_silent = np.asarray(frame_silent.crop(kara_box), dtype=np.int16)
+    arr_ref = np.asarray(frame_ref.crop(kara_box), dtype=np.int16)
+    arr_spoken = np.asarray(frame_spoken.crop(kara_box), dtype=np.int16)
+    assert int(np.max(np.abs(arr_silent - arr_ref))) == 0, "Silent CTA must NOT draw karaoke subtitle box"
+    assert int(np.max(np.abs(arr_spoken - arr_silent))) > 150, "Spoken CTA MUST still draw karaoke subtitle box"
+
+    # Full E2E Pure Pillow render with Silent CTA slide
+    mini_silent_spec = copy.deepcopy(silent_san)
+    mini_silent_spec["reel_id"] = "TEST_E2E_SILENT_CTA"
+    mini_silent_spec["slides"] = [silent_san["slides"][0], silent_san["slides"][-1]]
+    mini_silent_spec["slides"][0]["parts"] = [silent_san["slides"][0]["parts"][0]]
+    mini_tm = reel_v2.build_timings(mini_silent_spec, [2.0])
+    mini_wav = scta_dir / "mini_voice.wav"
+    mini_pcm = _make_speech_like_wave(seed=99, duration_s=2.0, sr=24000)
+    mini_total_n = int(round(mini_tm["total_s"] * 24000))
+    mini_buf = np.zeros(mini_total_n, dtype=np.float32)
+    p0_idx = int(round(mini_tm["slides"][0]["parts"][0]["start_s"] * 24000))
+    mini_buf[p0_idx : p0_idx + len(mini_pcm)] = mini_pcm
+    with wave.open(str(mini_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(24000)
+        wf.writeframes(np.clip(np.round(mini_buf * 32767.0), -32768, 32767).astype("<i2").tobytes())
+
+    e2e_out = scta_dir / "e2e_render"
+    manifest = vm_render_reel.render_reel_vm(
+        mini_silent_spec,
+        mini_tm,
+        mini_wav,
+        e2e_out,
+        tmp_dir=scta_dir / "e2e_tmp",
+        repo_root=REPO_ROOT,
+    )
+    assert manifest["qa"]["pass"], manifest["qa"]
+    assert Path(manifest["artifacts"]["mp4"]["path"]).is_file()
+
+    # Verify HyperFrames index.html also guards Silent CTA karaoke hiding
+    idx_html = (REPO_ROOT / "templates" / "nw_reel_v2" / "index.html").read_text(encoding="utf-8")
+    assert "isSilentCta" in idx_html and "karaBox.style.display = 'none'" in idx_html
+    print("PASS test_silent_cta_mode")
+
+
 def test_workflows_ssot() -> None:
     nw_wf = (REPO_ROOT / ".github" / "workflows" / "nw-reel-v2.yml").read_text(encoding="utf-8")
     ci_wf = (REPO_ROOT / ".github" / "workflows" / "ci-lint-opsec.yml").read_text(encoding="utf-8")
@@ -1823,6 +2189,7 @@ def main() -> None:
         test_instabox_cli_and_helpers(work_dir)
         test_instabox_hyperframes_and_fail_closed(work_dir)
         test_instabox_pillow_e2e_and_cli(work_dir)
+        test_silent_cta_mode(work_dir)
         test_workflows_ssot()
     print("ALL_VM_PIPELINE_TESTS_PASS")
 
