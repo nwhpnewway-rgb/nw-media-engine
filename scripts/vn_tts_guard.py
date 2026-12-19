@@ -12,7 +12,9 @@ Enforces broadcast-grade Vietnamese narration standards for OmniVoice:
    - Raw English/chemical acronyms (GRDP, USD, USTR, NPK, DAP, KCl, EU, FOB, CIF, FEU) flagged in `tts`.
 6. Geographic narration check: if a slide's visual references a province/city/country/region,
    its `tts` narration MUST voice that geographic location.
-7. OPSEC check: 0% vessel names (M/V, MV, tàu [ALLCAPS], known vessel names).
+7. OPSEC check: 0% NWL shipment/operational leaks (internal vessels, IMO/MMSI, B/L, booking,
+   ISO 6346 container serials, NWL customer/contract/internal cost, PII, secrets); public ocean
+   carriers in market news / technical citations are allowed.
 """
 from __future__ import annotations
 
@@ -307,7 +309,7 @@ def audit_tts_line(tts: str, slide_idx: int, part_idx: int) -> Tuple[List[str], 
             f"{loc}: dùng 'phảy' thay vì {m_dec.group(0)!r} trong tts (vd: 'hai phảy bảy phần trăm') để OmniVoice phát âm rõ 100% không nuốt chữ"
         )
 
-    # 6. OPSEC (fail-closed: real ocean carriers, vessel names, IMO/MMSI)
+    # 6. OPSEC (fail-closed: NWL shipment & internal operational leaks; public ocean carriers allowed)
     for finding in opsec_guard.audit_text(tts, field_path=f"{loc}.tts"):
         errors.append(finding["message"])
 
@@ -413,12 +415,25 @@ def _run_self_tests() -> int:
     res_ok = audit_spec(good_spec, require_geo=True)
     assert res_ok["pass"], res_ok
 
-    bad_carrier = {
-        "source_note": "Source: Maersk Reefer Handbook",
+    # Public ocean carrier citations in market news / technical guides MUST PASS
+    ok_carrier = {
+        "source_note": "Source: Maersk Market Update & MSC Shipping (maersk.com)",
         "slides": good_spec["slides"],
     }
-    res_carrier = audit_spec(bad_carrier, require_geo=False)
-    assert not res_carrier["pass"] and any("OPSEC" in e for e in res_carrier["errors"]), res_carrier
+    res_carrier = audit_spec(ok_carrier, require_geo=False)
+    assert res_carrier["pass"], res_carrier
+
+    # NWL shipment & internal operational leaks MUST FAIL CLOSED
+    bad_opsec_cases = [
+        {"source_note": "Báo cáo xếp dỡ M/V Pacific Glory", "slides": good_spec["slides"]},
+        {"source_note": "IMO 9876543 · MMSI 123456789", "slides": good_spec["slides"]},
+        {"source_note": "B/L No: NWL-2026-001", "slides": good_spec["slides"]},
+        {"source_note": "Container MSCU1234567 đã hạ bãi", "slides": good_spec["slides"]},
+        {"footer": "Khách hàng: Công ty ABC · Giá vốn nội bộ", "slides": good_spec["slides"]},
+    ]
+    for leak_case in bad_opsec_cases:
+        res_leak = audit_spec(leak_case, require_geo=False)
+        assert not res_leak["pass"] and any("OPSEC" in e for e in res_leak["errors"]), (leak_case, res_leak)
 
     print("VN_TTS_GUARD_SELF_TEST: ALL PASS")
     return 0

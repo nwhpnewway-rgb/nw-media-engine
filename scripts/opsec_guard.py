@@ -1,14 +1,28 @@
 #!/usr/bin/env python3
 """Fail-closed OPSEC Lint Guard for nw-media-engine (Broadcast v3.1 / TPL_01..TPL_08).
 
-Prevents real ocean carrier / shipping line names & domains, internal/private vessel
-names, and IMO (7-digit) / MMSI (9-digit) vessel identifiers from leaking into any
-rendered video spec, template, example, default, or CI artifact.
-
-Approved neutral technical references (Anh Hoang, Item #247 / NWL #250):
-- VI (Reefer / TPL_04): "Nguồn: ISO 668 · ISO 1496-2 · Sổ tay Container Lạnh"
-- EN (Reefer / TPL_04): "Source: ISO 668 · ISO 1496-2 · Refrigerated Container Handbook"
-- Non-reefer / General: neutral ISO 668 / CTU Code references
+Policy (Anh Hoang clarification, 2026-12-19 09:03, Item #254 / NWL #253):
+- ALLOWED: Public ocean carriers & their public domains (e.g., Maersk, MSC, CMA CGM,
+  COSCO, Hapag-Lloyd, ONE, etc.) cited in market news (`TPL_03`) or technical guides
+  (`TPL_04`). Neutral ISO references remain available as convenience constants.
+- BLOCKED (fail-closed): All New Way Logistics (NWL) shipment and internal operational
+  leaks across display/metadata fields (`footer`, `source_note`, `slide`, `slides`,
+  `caption`, `subtitle`, `headline`, `title`, `credits`, `source`, `sources`, `text`,
+  `display`, `tts`, etc.):
+  1. Internal / specific vessel names (`M/V`, `M.V.`, `MV`, `S/S`, `Vessel:`, `Tàu: <name>`),
+     preserving generic Vietnamese terms ("tàu container", "tàu biển", "tàu chở hàng",
+     "chuyến tàu", "tàu container lạnh") and carrier phrases ("hãng tàu MSC").
+  2. `IMO` 7-digit vessel numbers & `MMSI` 9-digit vessel identifiers.
+  3. Real shipment identifiers: Bill of Lading (`B/L`, `BL No`, `HBL`, `MBL`, `Vận đơn số`),
+     Booking numbers (`Booking No`, `BKG#`, `Số booking`), and real ISO 6346 container
+     serial numbers (`[A-Z]{3}[UJZ]\\s*\\d{6}[\\s-]?\\d`).
+  4. Internal NWL customer / contract / cost / margin leaks (`Hợp đồng số`, `Contract No`,
+     `Khách hàng: <name>`, `Customer: <name>`, `Giá vốn nội bộ`, `Chi phí nội bộ`,
+     `Lô hàng NWL`, `Invoice No` / `PO#` + ID), avoiding false positives on generic
+     public market phrases ("giá cước tham khảo", "chi phí logistics",
+     "khách hàng xuất nhập khẩu").
+  5. Personal PII (email addresses, personal phone numbers) & secrets (`xoxb-`, `ghp_`,
+     `PRIVATE KEY`, etc.).
 
 Usage:
   python3 scripts/opsec_guard.py SPEC.json [--json]
@@ -27,7 +41,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-# Canonical approved neutral references
+# Canonical approved neutral references (available for convenience; public carriers are also allowed)
 NEUTRAL_SOURCE_NOTE_VI = "Nguồn: ISO 668 · ISO 1496-2 · Sổ tay Container Lạnh"
 NEUTRAL_SOURCE_NOTE_EN = "Source: ISO 668 · ISO 1496-2 · Refrigerated Container Handbook"
 NEUTRAL_SOURCE_NOTE_CTU_VI = "Nguồn: ISO 668 · Bộ quy tắc CTU Code"
@@ -80,260 +94,6 @@ class OPSECError(ValueError):
 # ---------- Compiled Rule Tables ----------
 # Each entry: (rule_id, category, compiled_regex, description)
 
-OCEAN_CARRIER_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
-    # Maersk & subsidiaries (Hamburg Sud, Sealand, Safmarine)
-    (
-        "CARRIER_MAERSK",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\b(?:a\.?\s*p\.?\s*m[øo]ller[\s\-]*)?maersk\b|"
-            r"\b(?:[a-z0-9-]+\.)*maersk(?:line|sealand)?\.(?:com|dk|net)\b|"
-            r"\bhamburg[\s\-]+s[uü]d\b|\b(?:[a-z0-9-]+\.)*hamburgsud\.com\b|"
-            r"\bsealand\s+maersk\b|\b(?:[a-z0-9-]+\.)*sealandmaersk\.com\b|\bsafmarine\b)",
-            re.IGNORECASE,
-        ),
-        "Maersk / Maersk group ocean carrier reference",
-    ),
-    # MSC (Mediterranean Shipping Company) — avoid false positives on academic "MSc"
-    (
-        "CARRIER_MSC_PHRASE",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bmediterranean\s+shipping(?:\s+company|\s+co\.?)?\b|"
-            r"\b(?:[a-z0-9-]+\.)*msc\.(?:com|ch)\b|"
-            r"\bmsc\s+(?:shipping|line|lines|container|containers|reefer|cargo|freight|mediterranean|logistics|maritime|guide|handbook)\b|"
-            r"\b(?:hãng\s+tàu|carrier|shipping\s+line|nguồn|source)\s*:?\s*msc\b)",
-            re.IGNORECASE,
-        ),
-        "MSC (Mediterranean Shipping Company) reference",
-    ),
-    (
-        "CARRIER_MSC_CODE",
-        "ocean_carrier",
-        re.compile(r"\bMSC\b"),
-        "MSC ocean carrier acronym",
-    ),
-    # CMA CGM & subsidiaries (APL, ANL, CNC)
-    (
-        "CARRIER_CMA_CGM",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bcma[\s\-/]*cgm\b|\b(?:[a-z0-9-]+\.)*cma-?cgm\.com\b|"
-            r"\b(?:[a-z0-9-]+\.)*apl\.com\b|\bapl\s+(?:shipping|line|lines|container|reefer)\b|"
-            r"\b(?:[a-z0-9-]+\.)*anl\.com\.au\b|\banl\s+(?:shipping|container|line)\b|"
-            r"\bcnc[\s\-]+line\b|\b(?:[a-z0-9-]+\.)*cnc-ebusiness\.com\b)",
-            re.IGNORECASE,
-        ),
-        "CMA CGM group ocean carrier reference",
-    ),
-    # COSCO
-    (
-        "CARRIER_COSCO",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bcosco(?:\s+shipping(?:\s+lines)?)?\b|"
-            r"\b(?:[a-z0-9-]+\.)*coscoshipping\.com\b|\b(?:[a-z0-9-]+\.)*coscon\.com\b)",
-            re.IGNORECASE,
-        ),
-        "COSCO Shipping ocean carrier reference",
-    ),
-    # Hapag-Lloyd
-    (
-        "CARRIER_HAPAG_LLOYD",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bhapag[\s\-]*lloyd\b|\b(?:[a-z0-9-]+\.)*hapag-?lloyd\.com\b)",
-            re.IGNORECASE,
-        ),
-        "Hapag-Lloyd ocean carrier reference",
-    ),
-    # ONE (Ocean Network Express) — NEVER match standalone English word "one" or prose "on one line"
-    (
-        "CARRIER_ONE",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bocean\s+network\s+express\b|"
-            r"\b(?:[a-z0-9-]+\.)*one-line\.com\b|"
-            r"\bone-line\b|"
-            r"(?<!on\s)(?<!in\s)\bone\s+line\b(?!\s+(?:of|within|at|with|per|max|fit|text|wrap|break))|"
-            r"\bone\s+(?:shipping|container\s+line|reefer|maritime)\b|"
-            r"\b(?:hãng\s+tàu|carrier|shipping\s+line|nguồn|source)\s*:?\s*one(?:\s+line)?\b)",
-            re.IGNORECASE,
-        ),
-        "ONE (Ocean Network Express) carrier reference",
-    ),
-    # Evergreen
-    (
-        "CARRIER_EVERGREEN",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bevergreen\b|\b(?:[a-z0-9-]+\.)*evergreen-(?:line|marine)\.com\b)",
-            re.IGNORECASE,
-        ),
-        "Evergreen Marine ocean carrier reference",
-    ),
-    # HMM (Hyundai Merchant Marine) — avoid lowercase conversational "hmm"
-    (
-        "CARRIER_HMM_PHRASE",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bhyundai\s+merchant\s+marine\b|"
-            r"\b(?:[a-z0-9-]+\.)*hmm21\.com\b|"
-            r"\bhmm\s+(?:shipping|line|lines|container|reefer|cargo|co\.?)\b|"
-            r"\b(?:hãng\s+tàu|carrier|shipping\s+line|nguồn|source)\s*:?\s*hmm\b)",
-            re.IGNORECASE,
-        ),
-        "HMM (Hyundai Merchant Marine) reference",
-    ),
-    (
-        "CARRIER_HMM_CODE",
-        "ocean_carrier",
-        re.compile(r"\bHMM\b"),
-        "HMM ocean carrier acronym",
-    ),
-    # Yang Ming
-    (
-        "CARRIER_YANG_MING",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\byang[\s\-]*ming\b|\b(?:[a-z0-9-]+\.)*yangming\.com\b|\b(?:[a-z0-9-]+\.)*yml\.com\.tw\b)",
-            re.IGNORECASE,
-        ),
-        "Yang Ming ocean carrier reference",
-    ),
-    # ZIM
-    (
-        "CARRIER_ZIM_PHRASE",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bzim\s+(?:integrated\s+shipping|shipping|line|lines|container|reefer|cargo)\b|"
-            r"\b(?:[a-z0-9-]+\.)*zim\.com\b|"
-            r"\b(?:hãng\s+tàu|carrier|shipping\s+line|nguồn|source)\s*:?\s*zim\b)",
-            re.IGNORECASE,
-        ),
-        "ZIM ocean carrier reference",
-    ),
-    (
-        "CARRIER_ZIM_CODE",
-        "ocean_carrier",
-        re.compile(r"\bZIM\b"),
-        "ZIM ocean carrier acronym",
-    ),
-    # Wan Hai
-    (
-        "CARRIER_WAN_HAI",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bwan[\s\-]*hai\b|\b(?:[a-z0-9-]+\.)*wanhai\.com\b)",
-            re.IGNORECASE,
-        ),
-        "Wan Hai Lines ocean carrier reference",
-    ),
-    # PIL (Pacific International Lines) — separate code rule so Python `from PIL import` isn't flagged in .py scans
-    (
-        "CARRIER_PIL_PHRASE",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bpacific\s+international\s+lines\b|"
-            r"\b(?:[a-z0-9-]+\.)*pilship\.com\b|"
-            r"\bpil\s+(?:shipping|line|lines|container|reefer|cargo|pacific)\b|"
-            r"\b(?:hãng\s+tàu|carrier|shipping\s+line|nguồn|source)\s*:?\s*pil\b)",
-            re.IGNORECASE,
-        ),
-        "PIL (Pacific International Lines) reference",
-    ),
-    (
-        "CARRIER_PIL_CODE",
-        "ocean_carrier",
-        re.compile(r"\bPIL\b"),
-        "PIL ocean carrier acronym",
-    ),
-    # OOCL
-    (
-        "CARRIER_OOCL",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\boocl\b|\borient\s+overseas\s+container\s+line\b|\b(?:[a-z0-9-]+\.)*oocl\.com\b)",
-            re.IGNORECASE,
-        ),
-        "OOCL ocean carrier reference",
-    ),
-    # SITC
-    (
-        "CARRIER_SITC",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bsitc\b|\b(?:[a-z0-9-]+\.)*sitcline\.com\b|\b(?:[a-z0-9-]+\.)*sitc\.com\b)",
-            re.IGNORECASE,
-        ),
-        "SITC ocean carrier reference",
-    ),
-    # KMTC
-    (
-        "CARRIER_KMTC",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bkmtc\b|\bkorea\s+marine\s+transport\b|"
-            r"\b(?:[a-z0-9-]+\.)*ekmtc\.com\b|\b(?:[a-z0-9-]+\.)*kmtc\.co\.kr\b)",
-            re.IGNORECASE,
-        ),
-        "KMTC ocean carrier reference",
-    ),
-    # TS Lines
-    (
-        "CARRIER_TS_LINES",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bt\.?s\.?\s*lines?\b|\btslines\b|\b(?:[a-z0-9-]+\.)*tslines\.com\b)",
-            re.IGNORECASE,
-        ),
-        "TS Lines ocean carrier reference",
-    ),
-    # SeaLead
-    (
-        "CARRIER_SEALEAD",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bsealead\b|\bsea\s+lead\s+shipping\b|\b(?:[a-z0-9-]+\.)*sea-?lead\.com\b)",
-            re.IGNORECASE,
-        ),
-        "SeaLead ocean carrier reference",
-    ),
-    # Matson
-    (
-        "CARRIER_MATSON",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bmatson\b|\b(?:[a-z0-9-]+\.)*matson\.com\b)",
-            re.IGNORECASE,
-        ),
-        "Matson ocean carrier reference",
-    ),
-    # Regional / additional container shipping lines
-    (
-        "CARRIER_REGIONAL",
-        "ocean_carrier",
-        re.compile(
-            r"(?:\bsinokor\b|\b(?:[a-z0-9-]+\.)*sinokor\.co\.kr\b|"
-            r"\bheung[\s\-]+a\b|\b(?:[a-z0-9-]+\.)*heung-?a\.com\b|"
-            r"\bnamsung\s+shipping\b|\b(?:[a-z0-9-]+\.)*namsung\.co\.kr\b|"
-            r"\bsm\s+line\b|\b(?:[a-z0-9-]+\.)*smline\.com\b|"
-            r"\binterasia\s+lines?\b|\b(?:[a-z0-9-]+\.)*interasia\.cc\b|"
-            r"\bsamudera\s+shipping\b|\b(?:[a-z0-9-]+\.)*samudera\.id\b|"
-            r"\bregional\s+container\s+lines\b|\b(?:[a-z0-9-]+\.)*rclgroup\.com\b|"
-            r"\bgold\s+star\s+line\b|\b(?:[a-z0-9-]+\.)*gslcorp\.com\b|"
-            r"\bcu\s+lines\b|\b(?:[a-z0-9-]+\.)*culines\.com\b|"
-            r"\bswire\s+shipping\b|\b(?:[a-z0-9-]+\.)*swireshipping\.com\b|"
-            r"\bx[\s\-]*press\s+feeders\b|\b(?:[a-z0-9-]+\.)*x-pressfeeders\.com\b|"
-            r"\bunifeeder\b|\b(?:[a-z0-9-]+\.)*unifeeder\.com\b|"
-            r"\bnyk\s+line\b|\b(?:[a-z0-9-]+\.)*nykline\.com\b|"
-            r"\b(?:[a-z0-9-]+\.)*k-?line\.com\b|\b(?:[a-z0-9-]+\.)*molpower\.com\b)",
-            re.IGNORECASE,
-        ),
-        "Regional ocean carrier / shipping line reference",
-    ),
-]
-
 # Common non-vessel acronyms that may follow "tàu" in ALLCAPS (e.g., "tàu DAP", "tàu TEU", "tàu ISO")
 _TAU_SAFE_ACRONYMS = (
     r"(?:TEU|FEU|ISO|CO2|CO₂|FCL|LCL|CIF|FOB|DDP|EXW|ETA|ETD|DEM|DET|HSSE|"
@@ -380,7 +140,7 @@ VESSEL_NAME_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
         "VESSEL_LABEL_VI",
         "vessel_name",
         re.compile(
-            rf"\b(?:tên\s+)?tàu\s*:\s*(?!{_TAU_COLON_GENERIC}\b)[^\s,;|]{{2,}}",
+            rf"(?<!hãng\s)\b(?:tên\s+)?tàu\s*:\s*(?!{_TAU_COLON_GENERIC}\b)[^\s,;|]{{2,}}",
             re.IGNORECASE,
         ),
         "Labeled Vietnamese vessel name (Tàu: <proper name>)",
@@ -388,7 +148,7 @@ VESSEL_NAME_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
     (
         "VESSEL_TAU_ALLCAPS",
         "vessel_name",
-        re.compile(rf"\b[Tt]àu\s+(?!{_TAU_SAFE_ACRONYMS}\b)[A-Z]{{2,}}\b"),
+        re.compile(rf"(?<![Hh]ãng\s)(?<![Đđ]ội\s)\b[Tt]àu\s+(?!{_TAU_SAFE_ACRONYMS}\b)[A-Z]{{2,}}\b"),
         "Vietnamese vessel marker followed by ALL-CAPS proper name",
     ),
 ]
@@ -408,8 +168,190 @@ VESSEL_ID_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
     ),
 ]
 
+# Real shipment identifiers: B/L, HBL, MBL, Booking, ISO 6346 container serials
+SHIPMENT_ID_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
+    (
+        "SHIPMENT_BILL_OF_LADING",
+        "shipment_id",
+        re.compile(
+            r"(?:"
+            r"\b(?:(?:số\s+)?(?:b\s*/\s*l|bl|hbl|mbl|bill\s+of\s+lading|vận\s+đơn)"
+            r"\s*(?:(?:no\.?|number|số)(?:\s*[:#])?|[:#])"
+            r"|(?:số|mã)\s+(?:b\s*/\s*l|bl|hbl|mbl|vận\s+đơn)(?:\s*[:#])?)"
+            r"\s*(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{3,}"
+            r"|"
+            r"\b(?:b\s*/\s*l|hbl|mbl)\s+(?!20\d\d\b)"
+            r"(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{4,}"
+            r")",
+            re.IGNORECASE,
+        ),
+        "Bill of Lading identifier (B/L, BL No, HBL, MBL, Vận đơn số)",
+    ),
+    (
+        "SHIPMENT_BOOKING_NUMBER",
+        "shipment_id",
+        re.compile(
+            r"(?:"
+            r"\b(?:(?:booking|bkg)\s*(?:(?:no\.?|number|số)(?:\s*[:#])?|[:#])"
+            r"|(?:số|mã)\s+(?:booking|bkg)(?:\s*[:#])?)"
+            r"\s*(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{3,}"
+            r"|"
+            r"\bbkg\s+(?!20\d\d\b)(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{4,}"
+            r")",
+            re.IGNORECASE,
+        ),
+        "Booking number identifier (Booking No, BKG#, Số booking)",
+    ),
+    (
+        "SHIPMENT_ISO6346_CONTAINER",
+        "shipment_id",
+        re.compile(r"\b[A-Z]{3}[UJZ]\s*\d{6}[\s-]?\d\b"),
+        "Real ISO 6346 container serial number",
+    ),
+]
+
+# Internal NWL customer / contract / cost / margin / invoice / PO leaks
+INTERNAL_OPS_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
+    (
+        "OPS_CONTRACT_NUMBER",
+        "internal_ops",
+        re.compile(
+            r"\b(?:hợp\s+đồng\s+số(?:\s*[:#])?|số\s+hợp\s+đồng(?:\s*[:#])?|"
+            r"contract\s*(?:(?:no\.?|number)(?:\s*[:#])?|[:#]))"
+            r"\s*(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{2,}",
+            re.IGNORECASE,
+        ),
+        "Internal contract number (Hợp đồng số / Contract No)",
+    ),
+    (
+        "OPS_CUSTOMER_LABEL",
+        "internal_ops",
+        re.compile(
+            r"\b(?:(?:tên\s+)?khách\s+hàng|customer(?:\s+name)?|consignee|shipper)"
+            r"\s*[:#]\s*[^\n,;|]{2,}",
+            re.IGNORECASE,
+        ),
+        "Labeled customer / consignee / shipper leak (Khách hàng: / Customer:)",
+    ),
+    (
+        "OPS_INTERNAL_COST_MARGIN",
+        "internal_ops",
+        re.compile(
+            r"\b(?:giá\s+vốn\s+nội\s+bộ|chi\s+phí\s+nội\s+bộ|"
+            r"biên\s+lợi\s+nhuận\s+nội\s+bộ|lợi\s+nhuận\s+nội\s+bộ|"
+            r"báo\s+giá\s+nội\s+bộ|internal\s+(?:cost|margin|pricing|rate\s+card))\b",
+            re.IGNORECASE,
+        ),
+        "Internal NWL cost / margin / pricing leak",
+    ),
+    (
+        "OPS_NWL_SHIPMENT",
+        "internal_ops",
+        re.compile(
+            r"\b(?:lô\s+hàng\s+(?:của\s+)?(?:nwl|newway|new\s+way)|"
+            r"nwl[\s\-_]+(?:shipment|lot|job|order|ref)\s*"
+            r"(?:(?:no\.?|number|số)(?:\s*[:#])?|[:#-])?\s*"
+            r"(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{1,})\b",
+            re.IGNORECASE,
+        ),
+        "Internal NWL shipment reference (Lô hàng NWL)",
+    ),
+    (
+        "OPS_INVOICE_PO_NUMBER",
+        "internal_ops",
+        re.compile(
+            r"\b(?:(?:invoice|inv)\s*(?:(?:no\.?|number)(?:\s*[:#])?|[:#])|"
+            r"hóa\s+đơn\s+số(?:\s*[:#])?|số\s+hóa\s+đơn(?:\s*[:#])?|"
+            r"(?:p\.?o\.?|purchase\s+order)\s*(?:(?:no\.?|number)(?:\s*[:#])?|[:#]))"
+            r"\s*(?=[A-Za-z0-9\-_/]*\d)[A-Za-z0-9][A-Za-z0-9\-_/]{2,}",
+            re.IGNORECASE,
+        ),
+        "Internal invoice or purchase order number (Invoice No / PO#)",
+    ),
+]
+
+# Personal PII in display/metadata fields
+PII_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
+    (
+        "PII_EMAIL",
+        "pii",
+        re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+        "Personal / internal email address in display or metadata field",
+    ),
+    (
+        "PII_PHONE_VN",
+        "pii",
+        re.compile(
+            r"(?:(?:\+?84|\(\+84\))[\s.\-]?[35789]\d{1,2}[\s.\-]?\d{3}[\s.\-]?\d{3,4}(?!\d)|"
+            r"(?<![\d/A-Za-z])0[35789]\d[\s.\-]?\d{3}[\s.\-]?\d{4}(?!\d)|"
+            r"(?<![\d/A-Za-z])0[35789]\d{2}[\s.\-]?\d{3}[\s.\-]?\d{3}(?!\d))"
+        ),
+        "Personal Vietnamese phone number in display or metadata field",
+    ),
+    (
+        "PII_PHONE_LABELED",
+        "pii",
+        re.compile(
+            r"\b(?:phone|tel|mobile|cell|zalo|whatsapp|hotline|sđt|điện\s+thoại)"
+            r"\s*[:#]\s*\+?\d[\d\s.\-()]{7,}\d\b",
+            re.IGNORECASE,
+        ),
+        "Labeled phone number in display or metadata field",
+    ),
+]
+
+# Hardcoded secrets / credentials
+SECRET_RULES: list[tuple[str, str, re.Pattern[str], str]] = [
+    (
+        "SECRET_SLACK_TOKEN",
+        "secret",
+        re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
+        "Slack API token",
+    ),
+    (
+        "SECRET_GITHUB_TOKEN",
+        "secret",
+        re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,})\b"),
+        "GitHub personal access token",
+    ),
+    (
+        "SECRET_GOOGLE_API_KEY",
+        "secret",
+        re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"),
+        "Google API key",
+    ),
+    (
+        "SECRET_OPENAI_KEY",
+        "secret",
+        re.compile(r"\bsk-[A-Za-z0-9]{24,}\b"),
+        "OpenAI / API secret key",
+    ),
+    (
+        "SECRET_AWS_KEY",
+        "secret",
+        re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+        "AWS access key ID",
+    ),
+    (
+        "SECRET_PRIVATE_KEY",
+        "secret",
+        re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        "PEM private key block",
+    ),
+]
+
 ALL_RULES: list[tuple[str, str, re.Pattern[str], str]] = (
-    OCEAN_CARRIER_RULES + VESSEL_NAME_RULES + VESSEL_ID_RULES
+    VESSEL_NAME_RULES
+    + VESSEL_ID_RULES
+    + SHIPMENT_ID_RULES
+    + INTERNAL_OPS_RULES
+    + PII_RULES
+    + SECRET_RULES
+)
+
+# Rules enforced on non-spec prose/code files (docs/*.md, scripts/*.py, bridge/*.gs) during repo scans
+REPO_NON_SPEC_RULES: list[tuple[str, str, re.Pattern[str], str]] = (
+    VESSEL_ID_RULES + SHIPMENT_ID_RULES + SECRET_RULES
 )
 
 _DATA_URI_RE = re.compile(r"data:[a-zA-Z0-9/+.-]+;base64,[A-Za-z0-9+/=\s]+")
@@ -421,18 +363,19 @@ def audit_text(
     field_path: str = "",
     *,
     include_vessel_rules: bool = True,
+    rules: list[tuple[str, str, re.Pattern[str], str]] | None = None,
     skip_rule_ids: set[str] | frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """Inspect a single text string against OPSEC rules. Returns structured findings."""
     if not text:
         return []
     cleaned = _DATA_URI_RE.sub("", text)
-    rules = ALL_RULES if include_vessel_rules else OCEAN_CARRIER_RULES
+    active_rules = rules if rules is not None else (ALL_RULES if include_vessel_rules else REPO_NON_SPEC_RULES)
     findings: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     loc_prefix = f"{field_path}: " if field_path else ""
 
-    for rule_id, category, pat, desc in rules:
+    for rule_id, category, pat, desc in active_rules:
         if rule_id in skip_rule_ids:
             continue
         for m in pat.finditer(cleaned):
@@ -595,13 +538,10 @@ def scan_repo(repo_root: Path | str) -> dict[str, Any]:
                     continue
                 except Exception:
                     pass
-            # Skip Python `PIL` acronym rule in YAML/shell/code; keep all carrier names/domains + vessel rules
-            skip_ids = frozenset({"CARRIER_PIL_CODE"}) if suf in {".yml", ".yaml", ".py", ".sh"} else frozenset()
-            findings.extend(audit_text(content, field_path=rel, include_vessel_rules=True, skip_rule_ids=skip_ids))
+            findings.extend(audit_text(content, field_path=rel, include_vessel_rules=True))
         else:
-            # Docs prose, scripts, bridge, README: enforce 0 real ocean carrier names/URLs
-            skip_ids = frozenset({"CARRIER_PIL_CODE"}) if suf in {".py", ".sh", ".gs"} else frozenset()
-            findings.extend(audit_text(content, field_path=rel, include_vessel_rules=False, skip_rule_ids=skip_ids))
+            # Docs prose, scripts, bridge, README: block real vessel/shipment IDs & hardcoded secrets
+            findings.extend(audit_text(content, field_path=rel, include_vessel_rules=False))
 
     return {
         "pass": len(findings) == 0,
@@ -613,36 +553,61 @@ def scan_repo(repo_root: Path | str) -> dict[str, Any]:
 
 
 def _run_self_tests() -> int:
-    # 1. Neutral VI & EN references and generic logistics terms MUST PASS
+    # 1. Public ocean carriers, neutral ISO references, and generic market/logistics terms MUST PASS
     ok_spec = {
-        "title": "Hướng dẫn Container Lạnh ISO 1496-2",
-        "source_note": NEUTRAL_SOURCE_NOTE_VI,
-        "footer": NEUTRAL_SOURCE_NOTE_EN,
-        "credits": NEUTRAL_SOURCE_NOTE_CTU_VI,
+        "title": "Bản tin cước biển & Hướng dẫn Container Lạnh ISO 1496-2",
+        "source_note": "Nguồn: Maersk, MSC, CMA CGM, COSCO, Hapag-Lloyd, ONE (maersk.com / msc.com)",
+        "footer": NEUTRAL_SOURCE_NOTE_VI,
+        "credits": NEUTRAL_SOURCE_NOTE_EN,
         "slides": [
             {
                 "type": "container_2d_spec",
-                "headline": "Tàu container lạnh và một trong các chuẩn ISO 668",
-                "subtitle": "One of the most reliable standards for reefer cargo (CTU Code / IMO/ILO/UNECE)",
-                "text": "Vận hành tàu container, tàu biển, chuyến tàu và tàu container lạnh đạt chuẩn.",
-                "parts": [{"display": "One stop logistics solution for tàu container lạnh.", "tts": "Giải pháp tàu biển."}],
+                "headline": "Tàu container lạnh 40'HC và chuẩn ISO 668",
+                "subtitle": "Giá cước tham khảo & chi phí logistics cho khách hàng xuất nhập khẩu",
+                "text": (
+                    "Hãng tàu MSC, Maersk, CMA CGM, COSCO, Hapag-Lloyd và Ocean Network Express "
+                    "cập nhật lịch tàu container, tàu biển, tàu chở hàng, chuyến tàu và tàu container lạnh 20ft."
+                ),
+                "parts": [
+                    {
+                        "display": "Hãng tàu Maersk và MSC cập nhật giá cước tham khảo tuyến Á - Âu.",
+                        "tts": "Hãng tàu cập nhật giá cước tham khảo và chi phí logistics cho khách hàng xuất nhập khẩu.",
+                    }
+                ],
             }
         ],
     }
     res_ok = audit_spec(ok_spec)
     assert res_ok["pass"], res_ok
 
-    # 2. Negative checks MUST FAIL CLOSED
+    # 2. NWL shipment & internal operational leaks MUST FAIL CLOSED
+    fake_slack = "-".join(["xoxb", "123456789012", "123456789012", "SyntheticTestToken"])
+    fake_ghp = "_".join(["ghp", "A" * 36])
+    fake_pem = " ".join(["-----BEGIN", "PRIVATE", "KEY-----"])
     bad_cases = [
-        {"footer": "Source: Maersk Reefer Guide"},
-        {"source_note": "https://www.msc.com/en/solutions/reefer"},
-        {"slides": [{"text": "CMA CGM & Hapag-Lloyd 40ft specs"}]},
-        {"slide": {"caption": "Ocean Network Express / one-line.com"}},
         {"slides": [{"headline": "Vessel MV Star arriving at port"}]},
         {"slides": [{"text": "Lô hàng trên M/V Pacific Glory"}]},
         {"slides": [{"text": "Tàu: Hải Đăng 09 cập cảng"}]},
         {"slides": [{"text": "IMO 9876543"}]},
         {"source_note": "MMSI 123456789"},
+        {"footer": "B/L No: NWL-2026-001"},
+        {"slides": [{"caption": "HBL 2612001 / MBL MAEU998877"}]},
+        {"slides": [{"text": "Booking No: BKG2612009"}]},
+        {"slides": [{"text": "Số booking: 234567890"}]},
+        {"slides": [{"text": "Container MSCU1234567 đã hạ bãi"}]},
+        {"footer": "Hợp đồng số 12/2026/NWL"},
+        {"source_note": "Contract No: NWL-2026-88"},
+        {"slides": [{"text": "Khách hàng: Công ty TNHH Minh Phú"}]},
+        {"slides": [{"text": "Customer: Acme Seafood Corp"}]},
+        {"slides": [{"text": "Giá vốn nội bộ giảm nhẹ"}]},
+        {"slides": [{"text": "Chi phí nội bộ tuyến Hải Phòng"}]},
+        {"slides": [{"text": "Lô hàng NWL đang làm thủ tục"}]},
+        {"slides": [{"text": "Invoice No: INV-2026-009 · PO# 45001234"}]},
+        {"footer": "Contact ops@example-client.com"},
+        {"footer": "Liên hệ 0912 345 678"},
+        {"source_note": fake_slack},
+        {"source_note": fake_ghp},
+        {"slides": [{"text": fake_pem}]},
     ]
     for case in bad_cases:
         res_bad = audit_spec(case)
@@ -653,7 +618,9 @@ def _run_self_tests() -> int:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Fail-closed OPSEC Lint Guard (carriers, vessels, IMO/MMSI)")
+    ap = argparse.ArgumentParser(
+        description="Fail-closed OPSEC Lint Guard (NWL shipments, vessels, IMO/MMSI, B/L, bookings, ISO 6346, PII, secrets)"
+    )
     ap.add_argument("spec", nargs="?", help="Path to JSON spec file to audit")
     ap.add_argument("--scan-repo", nargs="?", const=".", help="Scan entire repository for OPSEC leaks")
     ap.add_argument("--json", action="store_true", help="Emit JSON output")

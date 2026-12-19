@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Comprehensive unit & integration tests for fail-closed OPSEC lint guard.
 
+Policy (Anh Hoang clarification, 2026-12-19 09:03, Item #254 / NWL #253):
+- Public ocean carriers & their public domains in TPL_03 market news / TPL_04 technical
+  guides MUST PASS without false positives.
+- All New Way Logistics (NWL) shipment & internal operational leaks MUST FAIL CLOSED.
+
 Runs cleanly under both `pytest` and `python3 -m unittest`.
 """
 from __future__ import annotations
@@ -97,7 +102,54 @@ def _make_clean_tpl04_spec(source_note: str = opsec_guard.NEUTRAL_SOURCE_NOTE_VI
     }
 
 
+def _make_public_carrier_market_news_spec() -> dict:
+    spec = _make_clean_tpl04_spec(
+        source_note="Nguồn: Maersk, MSC, CMA CGM, COSCO, Hapag-Lloyd, ONE · Giá cước tham khảo"
+    )
+    spec["reel_id"] = "TEST_TPL03_PUBLIC_CARRIERS"
+    spec["template_id"] = "TPL_03_MARKET_NEWS"
+    spec["title"] = "Cập nhật giá cước tham khảo từ Maersk, MSC và CMA CGM"
+    spec["sources"] = [
+        {"name": "Maersk Market Update", "url": "https://www.maersk.com/news/articles/market-update"},
+        {"name": "MSC Shipping Advisory", "url": "https://www.msc.com/en/newsroom"},
+        {"name": "Hapag-Lloyd Market Insights", "url": "https://www.hapag-lloyd.com/en/news.html"},
+    ]
+    spec["slides"][0]["headline"] = "Hãng tàu MSC & Maersk"
+    spec["slides"][0]["highlight"] = "điều chỉnh giá cước tham khảo"
+    spec["slides"][1]["bullets"] = [
+        {"icon": "▸", "text": "Maersk và Hapag-Lloyd công bố lịch tàu container 40'HC", "note": "maersk.com"},
+        {"icon": "▸", "text": "COSCO, CMA CGM và ONE mở rộng đội tàu container lạnh 20ft", "note": "one-line.com"},
+    ]
+    for sl in spec["slides"]:
+        sl["bg_video"] = "https://cdn.example.com/stock/port_motion.mp4"
+    return spec
+
+
 class TestOpsecGuardPositivePass(unittest.TestCase):
+    def test_public_ocean_carriers_and_domains_pass_in_tpl03_and_tpl04(self) -> None:
+        carrier_samples = [
+            ("footer", "Source: Maersk Reefer Handbook"),
+            ("source_note", "https://www.maersk.com/transportation-services/ocean-transport"),
+            ("footer", "Nguồn: MSC Mediterranean Shipping Company"),
+            ("source_note", "https://www.msc.com/en/solutions/reefer"),
+            ("caption", "MSC shipping schedule · Hãng tàu MSC công bố giá cước tham khảo"),
+            ("credits", "CMA CGM 40'HC Reefer · Hãng tàu: CMA CGM"),
+            ("source", "https://www.cma-cgm.com/products-services/reefer"),
+            ("footer", "COSCO Shipping Lines · Đội tàu COSCO tăng tuyến Á - Âu"),
+            ("source_note", "https://lines.coscoshipping.com/home"),
+            ("footer", "Source: Hapag-Lloyd Container Specification"),
+            ("source_note", "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container.html"),
+            ("footer", "Ocean Network Express · Hãng tàu ONE"),
+            ("source_note", "https://www.one-line.com/en/standard-page/container-specifications"),
+            ("source_note", "Evergreen Marine · HMM · Yang Ming · ZIM · Wan Hai · PIL · OOCL"),
+            ("slides", [{"text": "Hãng tàu Maersk, MSC, CMA CGM, COSCO, Hapag-Lloyd, ONE cập nhật phụ phí"}]),
+        ]
+        for field, value in carrier_samples:
+            with self.subTest(field=field, value=value):
+                res = opsec_guard.audit_spec({field: value})
+                self.assertTrue(res["pass"], f"Public ocean carrier should PASS for {field}={value!r}: {res}")
+                self.assertEqual(res["error_count"], 0)
+
     def test_neutral_vi_and_en_footers_pass(self) -> None:
         spec = {
             "title": "Reefer Container Specifications (ISO 668 / ISO 1496-2)",
@@ -108,13 +160,13 @@ class TestOpsecGuardPositivePass(unittest.TestCase):
             "caption": "CTU Code (IMO/ILO/UNECE) · IMO 2020 low-sulfur standard",
             "slides": [
                 {
-                    "headline": "One of the key standards for container safety",
-                    "subtitle": "Number one priority for cold-chain reliability",
+                    "headline": "40'HC and 20ft container standards under ISO 668 & ISO 1496-2",
+                    "subtitle": "Giá cước tham khảo & chi phí logistics cho khách hàng xuất nhập khẩu",
                     "text": "Fits on one line within max width; one container at a time.",
                     "parts": [
                         {
-                            "display": "Tàu container, tàu biển, chuyến tàu, tàu container lạnh đều tuân chuẩn ISO 668.",
-                            "tts": "Tàu container, tàu biển, chuyến tàu và tàu container lạnh.",
+                            "display": "Tàu container, tàu biển, tàu chở hàng, chuyến tàu, tàu container lạnh đều tuân chuẩn ISO 668.",
+                            "tts": "Tàu container, tàu biển, tàu chở hàng, chuyến tàu và tàu container lạnh.",
                         }
                     ],
                 }
@@ -129,88 +181,56 @@ class TestOpsecGuardPositivePass(unittest.TestCase):
             "Nguồn: ISO 668 · ISO 1496-2 · Sổ tay Container Lạnh",
             "Source: ISO 668 · ISO 1496-2 · Refrigerated Container Handbook",
             "CTU Code (IMO/ILO/UNECE)",
+            "40'HC",
+            "20ft",
+            "ISO 668",
+            "ISO 1496-2",
             "tàu container",
             "tàu biển",
+            "tàu chở hàng",
             "chuyến tàu",
             "tàu container lạnh",
             "tàu DAP và tàu NPK cập cảng",
             "Lịch Tàu DAP/MAP tuần này",
             "hãng tàu và cảng biển",
-            "one of the largest container ports in Southeast Asia",
-            "choose one 40ft container or two 20ft containers",
-            "text fits on one line cleanly",
-            "MSc in Maritime Logistics",
-            "hmm, let us review the temperature log",
+            "hãng tàu MSC và hãng tàu COSCO",
+            "Hãng tàu: Maersk",
+            "giá cước tham khảo",
+            "chi phí logistics",
+            "khách hàng xuất nhập khẩu",
+            "tối ưu chi phí cho mọi lô hàng xuất nhập khẩu",
+            "hợp đồng dài hạn với hãng tàu",
+            "đặt booking sớm trước 2 tuần",
+            "booking 40ft container lạnh",
+            "chứng từ B/L gốc và phân biệt HBL và MBL",
+            "quy định vận đơn đường biển 2026",
+            "New Way Logistics — @newwaylogisticsjsc",
             "container vessel capacity 14,000 TEU",
             "IMO 2020 regulations",
+            "24.845 tỷ, 12.000-18.000 TEU, 2026-12-19",
         ]
         for phrase in safe_phrases:
             with self.subTest(phrase=phrase):
                 findings = opsec_guard.audit_text(phrase, field_path="test")
                 self.assertEqual(findings, [], f"False positive on {phrase!r}: {findings}")
 
-    def test_clean_tpl04_spec_passes_all_validators(self) -> None:
-        for note in (opsec_guard.NEUTRAL_SOURCE_NOTE_VI, opsec_guard.NEUTRAL_SOURCE_NOTE_EN):
-            spec = _make_clean_tpl04_spec(source_note=note)
-            self.assertTrue(opsec_guard.audit_spec(spec)["pass"])
-            self.assertTrue(vn_tts_guard.audit_spec(spec, require_geo=False)["pass"])
-            san, _ = reel_spec.sanitize(spec)
-            self.assertEqual(san["source_note"], note)
-            san_ib, _ = instabox_render_reel.validate_preflight_spec(spec, "TASK_TPL04_OK", "pillow")
-            self.assertEqual(san_ib["source_note"], note)
+    def test_clean_tpl04_and_public_carrier_tpl03_pass_all_validators(self) -> None:
+        specs = [
+            _make_clean_tpl04_spec(source_note=opsec_guard.NEUTRAL_SOURCE_NOTE_VI),
+            _make_clean_tpl04_spec(source_note=opsec_guard.NEUTRAL_SOURCE_NOTE_EN),
+            _make_public_carrier_market_news_spec(),
+        ]
+        for spec in specs:
+            with self.subTest(reel_id=spec["reel_id"], source_note=spec["source_note"]):
+                self.assertTrue(opsec_guard.audit_spec(spec)["pass"])
+                self.assertTrue(vn_tts_guard.audit_spec(spec, require_geo=False)["pass"])
+                san, _ = reel_spec.sanitize(spec)
+                self.assertEqual(san["source_note"], spec["source_note"])
+                san_ib, _ = instabox_render_reel.validate_preflight_spec(spec, spec["reel_id"], "pillow")
+                self.assertEqual(san_ib["source_note"], spec["source_note"])
 
 
 class TestOpsecGuardNegativeFailClosed(unittest.TestCase):
-    def test_rejects_major_ocean_carriers_and_domains(self) -> None:
-        carrier_samples = [
-            ("footer", "Source: Maersk Reefer Handbook"),
-            ("source_note", "https://www.maersk.com/transportation-services/ocean-transport"),
-            ("footer", "Nguồn: MSC Mediterranean Shipping Company"),
-            ("source_note", "https://www.msc.com/en/solutions/reefer"),
-            ("caption", "MSC shipping schedule"),
-            ("credits", "CMA CGM 40ft Reefer"),
-            ("source", "https://www.cma-cgm.com/products-services/reefer"),
-            ("footer", "COSCO Shipping Lines"),
-            ("source_note", "https://lines.coscoshipping.com/home"),
-            ("footer", "Source: Hapag-Lloyd Container Specification"),
-            ("source_note", "https://www.hapag-lloyd.com/en/services-information/cargo-fleet/container.html"),
-            ("footer", "Ocean Network Express"),
-            ("source_note", "https://www.one-line.com/en/standard-page/container-specifications"),
-            ("credits", "Source: ONE Line"),
-            ("footer", "one line"),
-            ("source_note", "Evergreen Marine Corporation"),
-            ("source", "https://www.evergreen-line.com"),
-            ("footer", "HMM Reefer Guide"),
-            ("source_note", "https://www.hmm21.com"),
-            ("subtitle", "Hyundai Merchant Marine"),
-            ("footer", "Yang Ming Marine Transport"),
-            ("source_note", "https://www.yangming.com"),
-            ("footer", "ZIM Integrated Shipping"),
-            ("source_note", "https://www.zim.com"),
-            ("footer", "Wan Hai Lines"),
-            ("source_note", "https://www.wanhai.com"),
-            ("footer", "Pacific International Lines"),
-            ("source_note", "https://www.pilship.com"),
-            ("footer", "OOCL Container Specs"),
-            ("source_note", "https://www.oocl.com"),
-            ("footer", "SITC Container Lines"),
-            ("footer", "KMTC Line"),
-            ("source_note", "https://www.ekmtc.com"),
-            ("footer", "TS Lines"),
-            ("source_note", "https://www.tslines.com"),
-            ("footer", "SeaLead Shipping"),
-            ("footer", "Matson Navigation"),
-            ("source_note", "https://www.matson.com"),
-        ]
-        for field, value in carrier_samples:
-            with self.subTest(field=field, value=value):
-                res = opsec_guard.audit_spec({field: value})
-                self.assertFalse(res["pass"], f"Expected rejection for {field}={value!r}")
-                self.assertTrue(
-                    any(f["category"] == "ocean_carrier" for f in res["findings"]),
-                    f"Expected ocean_carrier category for {value!r}: {res}",
-                )
-
     def test_rejects_vessel_names_in_display_fields(self) -> None:
         vessel_cases = [
             {"footer": "MV Star arriving Hai Phong"},
@@ -256,30 +276,128 @@ class TestOpsecGuardNegativeFailClosed(unittest.TestCase):
                         f"Expected vessel_id finding for {spec!r}: {res}",
                     )
 
+    def test_rejects_shipment_identifiers_bl_booking_and_iso6346(self) -> None:
+        shipment_cases = [
+            ("footer", "B/L: MAEU123456789"),
+            ("source_note", "B/L No: NWL-2026-001"),
+            ("caption", "BL No. 98765432"),
+            ("subtitle", "HBL: NWL2612001"),
+            ("headline", "HBL 2612001"),
+            ("credits", "MBL: HLCU99887766"),
+            ("text", "Vận đơn số 12345678"),
+            ("text", "Số vận đơn: NWL-001234"),
+            ("footer", "Booking No: 234567890"),
+            ("source_note", "Booking No. MAEU887766"),
+            ("caption", "BKG#1234567"),
+            ("caption", "BKG# 9876543"),
+            ("text", "Số booking: 23456789"),
+            ("text", "Số booking 99887766"),
+            ("footer", "MSCU1234567"),
+            ("source_note", "Container MSCU 123456-7 đã thông quan"),
+            ("slides", [{"text": "Container MAEU 987654 3"}]),
+            ("slides", [{"display": "Reefer HLXU1234567 · TCLZ7654321 · CAAJ0011223"}]),
+        ]
+        for field, val in shipment_cases:
+            with self.subTest(field=field, val=val):
+                res = opsec_guard.audit_spec({field: val})
+                self.assertFalse(res["pass"], f"Expected shipment_id rejection for {field}={val!r}")
+                self.assertTrue(
+                    any(f["category"] == "shipment_id" for f in res["findings"]),
+                    f"Expected shipment_id finding for {val!r}: {res}",
+                )
+
+    def test_rejects_internal_nwl_customer_contract_cost_and_invoice_leaks(self) -> None:
+        internal_cases = [
+            ("footer", "Hợp đồng số 12/2026/NWL"),
+            ("source_note", "Hợp đồng số: HD-2026-09"),
+            ("caption", "Contract No: NWL-2026-001"),
+            ("credits", "Contract No. 998877"),
+            ("slides", [{"text": "Khách hàng: Công ty TNHH Minh Phú"}]),
+            ("slides", [{"subtitle": "Customer: Acme Seafood Corp"}]),
+            ("slides", [{"text": "Consignee: ABC Global Trading"}]),
+            ("slides", [{"text": "Giá vốn nội bộ tuyến Hải Phòng - Singapore"}]),
+            ("slides", [{"text": "Chi phí nội bộ vận chuyển tuần này"}]),
+            ("slides", [{"text": "Biên lợi nhuận nội bộ quý 4"}]),
+            ("slides", [{"text": "Internal cost breakdown for Q4"}]),
+            ("slides", [{"text": "Lô hàng NWL đang chờ hạ bãi"}]),
+            ("slides", [{"text": "NWL Shipment #2026-088"}]),
+            ("footer", "Invoice No: INV-2026-009"),
+            ("source_note", "Hóa đơn số 0012345"),
+            ("caption", "PO#45001234"),
+            ("caption", "PO# 45001234"),
+            ("text", "PO No: 2026-8812"),
+        ]
+        for field, val in internal_cases:
+            with self.subTest(field=field, val=val):
+                res = opsec_guard.audit_spec({field: val})
+                self.assertFalse(res["pass"], f"Expected internal_ops rejection for {field}={val!r}")
+                self.assertTrue(
+                    any(f["category"] == "internal_ops" for f in res["findings"]),
+                    f"Expected internal_ops finding for {val!r}: {res}",
+                )
+
+    def test_rejects_personal_pii_and_secrets(self) -> None:
+        pii_cases = [
+            ("footer", "Liên hệ ops.lead@client-company.vn"),
+            ("source_note", "Email: john.doe@example-corp.com"),
+            ("caption", "Gọi trực tiếp 0912 345 678"),
+            ("text", "Zalo 0912.345.678 hoặc 0987654321"),
+            ("footer", "+84 909 123 456"),
+            ("slides", [{"text": "Phone: +1-555-234-5678"}]),
+            ("slides", [{"text": "SĐT: 0388-112-233"}]),
+        ]
+        for field, val in pii_cases:
+            with self.subTest(field=field, val=val):
+                res = opsec_guard.audit_spec({field: val})
+                self.assertFalse(res["pass"], f"Expected pii rejection for {field}={val!r}")
+                self.assertTrue(
+                    any(f["category"] == "pii" for f in res["findings"]),
+                    f"Expected pii finding for {val!r}: {res}",
+                )
+
+        # Runtime-joined synthetic secrets (never constant-folded into .pyc; 0 gitleaks hits)
+        secret_cases = [
+            ("footer", "-".join(["xoxb", "123456789012", "123456789012", "SyntheticTokenValue"])),
+            ("source_note", "_".join(["ghp", "A" * 36])),
+            ("source_note", "_".join(["github", "pat", "11AAAAAAA0123456789", "syntheticTestToken"])),
+            ("text", "".join(["AIza", "Sy", "0" * 33])),
+            ("text", "-".join(["sk", "A" * 32])),
+            ("text", "".join(["AKIA", "0" * 16])),
+            ("slides", [{"text": " ".join(["-----BEGIN", "RSA", "PRIVATE", "KEY-----"])}]),
+        ]
+        for field, val in secret_cases:
+            with self.subTest(field=field, kind="secret"):
+                res = opsec_guard.audit_spec({field: val})
+                self.assertFalse(res["pass"], f"Expected secret rejection for {field}")
+                self.assertTrue(
+                    any(f["category"] == "secret" for f in res["findings"]),
+                    f"Expected secret finding for {field}: {res}",
+                )
+
     def test_rejects_leak_inside_embedded_tpl_gz_b64(self) -> None:
         html = (
-            "<html><body><footer>Source: Hapag-Lloyd</footer>"
-            '<script>window.__RICH_SPEC = {"source_note": "https://www.maersk.com"};</script>'
+            "<html><body><footer>B/L No: NWL-2026-009 · Container MSCU1234567</footer>"
+            '<script>window.__RICH_SPEC = {"source_note": "M/V Pacific Glory · IMO 9876543"};</script>'
             "</body></html>"
         )
         encoded = base64.b64encode(gzip.compress(html.encode("utf-8"))).decode("ascii")
         res = opsec_guard.audit_spec({"_tpl_gz_b64": encoded})
         self.assertFalse(res["pass"])
-        self.assertGreaterEqual(res["error_count"], 2)
+        self.assertGreaterEqual(res["error_count"], 4)
 
     def test_wired_into_reel_spec_vn_tts_guard_instabox_vm_render_and_qa(self) -> None:
         base = _make_clean_tpl04_spec()
 
-        # 1) Leak in extra top-level `footer` field MUST be rejected by reel_spec BEFORE whitelisting strips it
+        # 1) NWL shipment leak in extra top-level `footer` MUST be rejected by reel_spec BEFORE whitelisting strips it
         leak_footer = copy.deepcopy(base)
-        leak_footer["footer"] = "Source: Maersk · maersk.com"
+        leak_footer["footer"] = "B/L No: NWL-2026-001 · MSCU1234567"
         with self.assertRaises(reel_spec.Reject) as ctx:
             reel_spec.sanitize(leak_footer)
         self.assertIn("OPSEC", str(ctx.exception))
 
         # 2) Leak in `source_note` rejected by vn_tts_guard & instabox preflight
         leak_note = copy.deepcopy(base)
-        leak_note["source_note"] = "Nguồn: Hapag-Lloyd · IMO 9876543"
+        leak_note["source_note"] = "Khách hàng: Công ty ABC · IMO 9876543"
         tts_res = vn_tts_guard.audit_spec(leak_note, require_geo=False)
         self.assertFalse(tts_res["pass"])
         self.assertTrue(any("OPSEC" in e for e in tts_res["errors"]))
@@ -289,7 +407,7 @@ class TestOpsecGuardNegativeFailClosed(unittest.TestCase):
 
         # 3) Leak in `slides[].text` rejected by vm_render_reel EVEN WHEN skip_tts_guard=True
         leak_slide = copy.deepcopy(base)
-        leak_slide["slides"][1]["text"] = "MV Star MMSI 123456789"
+        leak_slide["slides"][1]["text"] = "MV Star MMSI 123456789 · Booking No: 234567890"
         with tempfile.TemporaryDirectory() as td:
             td_p = Path(td)
             dummy_timings = {"total_s": 4.0, "slides": [{"start_s": i, "end_s": i + 1, "parts": []} for i in range(4)]}
@@ -303,13 +421,14 @@ class TestOpsecGuardNegativeFailClosed(unittest.TestCase):
                     skip_tts_guard=True,
                 )
 
-            # 4) qa.py spec subcommand fails closed on leak and passes on neutral spec
+            # 4) qa.py spec subcommand fails closed on leak and passes on public-carrier spec
+            carrier_spec = _make_public_carrier_market_news_spec()
             bad_spec_p = td_p / "bad.json"
             good_spec_p = td_p / "good.json"
             bad_qa_p = td_p / "bad_qa.json"
             good_qa_p = td_p / "good_qa.json"
             bad_spec_p.write_text(json.dumps(leak_slide, ensure_ascii=False), encoding="utf-8")
-            good_spec_p.write_text(json.dumps(base, ensure_ascii=False), encoding="utf-8")
+            good_spec_p.write_text(json.dumps(carrier_spec, ensure_ascii=False), encoding="utf-8")
 
             p_bad = subprocess.run(
                 [sys.executable, str(SCRIPTS_DIR / "qa.py"), "spec", str(bad_spec_p), "--out", str(bad_qa_p)],
@@ -333,7 +452,7 @@ class TestOpsecGuardNegativeFailClosed(unittest.TestCase):
 
 
 class TestRepoWideOpsecRegression(unittest.TestCase):
-    def test_zero_carrier_or_vessel_leaks_across_repo_templates_and_examples(self) -> None:
+    def test_zero_nwl_shipment_or_vessel_leaks_across_repo_templates_and_examples(self) -> None:
         res = opsec_guard.scan_repo(REPO_ROOT)
         self.assertGreater(res["files_scanned"], 20)
         self.assertTrue(res["pass"], f"Repo-wide OPSEC scan failed: {res['errors']}")
