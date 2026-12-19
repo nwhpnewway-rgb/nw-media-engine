@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""QA gate for nw-media-engine outputs (ffprobe + ffmpeg ebur128).
+"""QA gate for nw-media-engine outputs (ffprobe + ffmpeg ebur128 + fail-closed OPSEC).
 
-  qa.py video FILE --width 1080 --height 1920 --fps 30 --duration 24 --out qa.json
+  qa.py video FILE --width 1080 --height 1920 --fps 30 --duration 24 [--spec reel.json] --out qa.json
   qa.py audio FILE --sr 24000 --channels 1 --lufs -14 --lufs-tol 1.0 --min-duration 0 --out qa.json
+  qa.py spec FILE --out qa.json
 
 Exit code 1 when a hard check fails. Writes JSON with every check.
 """
@@ -12,6 +13,13 @@ import re
 import subprocess
 import sys
 from fractions import Fraction
+from pathlib import Path
+
+try:
+    import opsec_guard
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import opsec_guard
 
 
 def ffprobe(path):
@@ -66,12 +74,44 @@ def qa_video(a):
             lufs, tp, _ = measure_lufs(a.file)
             check(checks, "audio_lufs", lufs is not None and abs(lufs - a.lufs) <= a.lufs_tol,
                   lufs, f"{a.lufs}±{a.lufs_tol}")
+    opsec_res = None
+    if getattr(a, "spec", ""):
+        raw_spec = json.loads(Path(a.spec).read_text(encoding="utf-8-sig"))
+        opsec_res = opsec_guard.audit_spec(raw_spec)
+        check(
+            checks,
+            "opsec_lint",
+            opsec_res["pass"],
+            f"{opsec_res['error_count']} violations",
+            "0 violations",
+        )
     summary = {
         "type": "video", "file": a.file, "duration_s": round(dur, 3), "frames": nb,
         "profile": v.get("profile"), "level": v.get("level"),
         "has_audio": aud is not None, "audio_codec": aud.get("codec_name") if aud else None,
         "audio_lufs": lufs, "audio_true_peak_dbtp": tp,
         "size_bytes": int(info["format"]["size"]), "bit_rate": int(info["format"].get("bit_rate", 0)),
+    }
+    if opsec_res is not None:
+        summary["opsec"] = opsec_res
+    return summary, checks
+
+
+def qa_spec(a):
+    raw_spec = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
+    opsec_res = opsec_guard.audit_spec(raw_spec)
+    checks = []
+    check(
+        checks,
+        "opsec_lint",
+        opsec_res["pass"],
+        f"{opsec_res['error_count']} violations",
+        "0 violations",
+    )
+    summary = {
+        "type": "spec",
+        "file": a.file,
+        "opsec": opsec_res,
     }
     return summary, checks
 
@@ -109,6 +149,7 @@ def main():
     pv.add_argument("--require-audio", action="store_true")
     pv.add_argument("--lufs", type=float, default=-14.0)
     pv.add_argument("--lufs-tol", type=float, default=1.5)
+    pv.add_argument("--spec", default="", help="Optional reel.json spec to enforce fail-closed OPSEC lint")
     pv.add_argument("--out", default="qa.json")
     pa = sub.add_parser("audio")
     pa.add_argument("file")
@@ -118,9 +159,13 @@ def main():
     pa.add_argument("--lufs-tol", type=float, default=1.0)
     pa.add_argument("--min-duration", type=float, default=0)
     pa.add_argument("--out", default="qa.json")
+    ps = sub.add_parser("spec")
+    ps.add_argument("file")
+    ps.add_argument("--out", default="qa.json")
     a = p.parse_args()
 
-    summary, checks = (qa_video if a.kind == "video" else qa_audio)(a)
+    handler = {"video": qa_video, "audio": qa_audio, "spec": qa_spec}[a.kind]
+    summary, checks = handler(a)
     passed = all(c["ok"] for c in checks)
     result = {"pass": passed, **summary, "checks": checks}
     with open(a.out, "w", encoding="utf-8") as f:

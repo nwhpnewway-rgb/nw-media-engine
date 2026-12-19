@@ -51,6 +51,7 @@ from display_format import (  # noqa: E402
     normalize_spec_display,
 )
 import mix_broadcast_audio  # noqa: E402
+import opsec_guard  # noqa: E402
 import vn_tts_guard  # noqa: E402
 
 WIDTH = 1080
@@ -2106,29 +2107,38 @@ def generate_qa_grid_and_thumb(
     grid.save(qa_grid_path, format="PNG")
 
 
-def run_qa_gate(mp4_path: Path, duration_s: float, qa_json_path: Path) -> dict[str, Any]:
+def run_qa_gate(
+    mp4_path: Path,
+    duration_s: float,
+    qa_json_path: Path,
+    *,
+    spec_path: Path | None = None,
+) -> dict[str, Any]:
+    cmd = [
+        sys.executable,
+        str(SCRIPTS_DIR / "qa.py"),
+        "video",
+        str(mp4_path),
+        "--width",
+        str(WIDTH),
+        "--height",
+        str(HEIGHT),
+        "--fps",
+        str(FPS),
+        "--duration",
+        f"{duration_s:.3f}",
+        "--require-audio",
+        "--lufs",
+        str(TARGET_LUFS),
+        "--lufs-tol",
+        "1.5",
+        "--out",
+        str(qa_json_path),
+    ]
+    if spec_path is not None and spec_path.is_file():
+        cmd.extend(["--spec", str(spec_path)])
     proc = subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPTS_DIR / "qa.py"),
-            "video",
-            str(mp4_path),
-            "--width",
-            str(WIDTH),
-            "--height",
-            str(HEIGHT),
-            "--fps",
-            str(FPS),
-            "--duration",
-            f"{duration_s:.3f}",
-            "--require-audio",
-            "--lufs",
-            str(TARGET_LUFS),
-            "--lufs-tol",
-            "1.5",
-            "--out",
-            str(qa_json_path),
-        ],
+        cmd,
         capture_output=True,
         text=True,
         timeout=120,
@@ -2202,6 +2212,8 @@ def render_reel_vm(
     resolved_tmp = configure_tmp_dir(tmp_dir)
 
     spec = unwrap_rich_spec(spec_raw)
+    # Fail-closed OPSEC lint ALWAYS runs (cannot be bypassed by --skip-tts-guard)
+    opsec_guard.enforce_spec_opsec(spec)
     slides = spec.get("slides") or []
     if not slides:
         raise ValueError("Spec contains no slides")
@@ -2379,8 +2391,9 @@ def render_reel_vm(
             )
 
         generate_qa_grid_and_thumb(mp4_path, total_s, qa_grid_path, thumb_path, assets, work_dir)
-
-    qa_result = run_qa_gate(mp4_path, total_s, qa_json_path)
+        qa_spec_path = work_dir / "qa_spec.json"
+        qa_spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+        qa_result = run_qa_gate(mp4_path, total_s, qa_json_path, spec_path=qa_spec_path)
     qa_passed = bool(qa_result.get("pass"))
 
     registry_record = None

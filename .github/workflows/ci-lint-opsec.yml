@@ -29,7 +29,13 @@ jobs:
       - name: Python syntax compile check
         run: python3 -m compileall -q scripts/
 
-      - name: OPSEC, Secret & Zero-Compute SSOT Scan
+      - name: OPSEC Lint Guard (self-test & repo-wide carrier/vessel/IMO/MMSI scan)
+        run: |
+          python3 scripts/opsec_guard.py --self-test
+          python3 scripts/opsec_guard.py --scan-repo .
+          python3 -m unittest discover -s scripts -p 'test_opsec_guard.py' -v
+
+      - name: Secret & Zero-Compute SSOT Scan
         run: |
           python3 - <<'PY'
           import pathlib
@@ -47,13 +53,6 @@ jobs:
               ("SLACK_TOKEN", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}")),
               ("PRIVATE_KEY", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
           ]
-          vessel_marker_pats = [
-              re.compile(r"\bM\s*/\s*V\b", re.I),
-              re.compile(r"\bM\.V\.", re.I),
-              re.compile(r"\bMV\s+[A-Z0-9]{2,}"),
-              re.compile(r"\btàu\s+[A-Z]{2,}"),
-              re.compile(r"\bIMO\s*\d{7}\b", re.I),
-          ]
 
           text_exts = {".py", ".sh", ".yml", ".yaml", ".json", ".md", ".html", ".css", ".js", ".gs", ".txt"}
           for path in sorted(root.rglob("*")):
@@ -66,10 +65,6 @@ jobs:
               for label, pat in secret_pats:
                   if pat.search(content):
                       errors.append(f"SECRET_LEAK ({label}) in {rel}")
-              if rel.startswith(("reels/", "templates/", ".github/workflows/")):
-                  for pat in vessel_marker_pats:
-                      if pat.search(content):
-                          errors.append(f"OPSEC_VESSEL_MARKER ({pat.pattern}) in {rel}")
 
           for vm_file in ("scripts/vieneu_tts_worker.py", "scripts/vm_render_reel.py"):
               low = (root / vm_file).read_text(encoding="utf-8").lower()
@@ -88,7 +83,7 @@ jobs:
               for err in errors:
                   print("ERROR:", err, file=sys.stderr)
               sys.exit(1)
-          print("OPSEC_SECRET_SSOT_SCAN: PASS")
+          print("SECRET_SSOT_SCAN: PASS")
           PY
 
       - name: Run vn_tts_guard self-test
