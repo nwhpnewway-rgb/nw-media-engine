@@ -22,11 +22,17 @@ Mẫu đầy đủ đã chạy thật: `NW_REEL_V2_EXAMPLE.json` (bản tin Giá
 2. **4–10 slide** (khuyên 7–8). Slide đầu `hero`, slide cuối `cta`.
 3. Mỗi slide **1–3 câu** trong `parts` (khuyên 2). Mỗi câu ≤260 ký tự, 1 dòng.
 4. **Tổng ký tự `tts` 700–2600** (≈19 ký tự/giây → 60–130 giây). Video ngắn TikTok/Shorts: nhắm 1100–1400 ký tự (≈65–80 giây).
-5. **OPSEC (fail-closed qua `scripts/opsec_guard.py`):** 0% tên tàu nội bộ (không "M/V…", "MV …", "S/S …", "Vessel: …", "Tàu: <tên riêng>"), 0% số hiệu `IMO` 7 chữ số / `MMSI` 9 chữ số, **0% tên hoặc tên miền hãng tàu biển thương mại**, không tên khách hàng, không số hợp đồng.
-   - Tài liệu kỹ thuật `TPL_04` / Container lạnh dùng đúng nguồn trung lập đã duyệt:
+5. **OPSEC (fail-closed qua `scripts/opsec_guard.py` — làm rõ của Anh Hoàng ngày `2026-12-19 09:03`):**
+   - **Được phép:** trích dẫn tên và tên miền công khai của các hãng vận tải biển thương mại (ví dụ: Maersk, MSC, CMA CGM, COSCO, Hapag-Lloyd, ONE…) trong bản tin thị trường (`TPL_03`) hoặc hướng dẫn kỹ thuật (`TPL_04`). Với tài liệu kỹ thuật trung lập `TPL_04` / Container lạnh vẫn khuyến khích dùng nguồn chuẩn khi phù hợp:
      - **VI:** `Nguồn: ISO 668 · ISO 1496-2 · Sổ tay Container Lạnh`
      - **EN:** `Source: ISO 668 · ISO 1496-2 · Refrigerated Container Handbook`
      - Container thường / đóng hàng: nguồn trung lập `ISO 668 · CTU Code`.
+   - **Cấm tuyệt đối (`0%` rò rỉ lô hàng & vận hành nội bộ New Way Logistics):**
+     - Tên tàu nội bộ / tàu cụ thể (`M/V…`, `M.V.…`, `MV …`, `S/S …`, `Vessel: …`, `Tàu: <tên riêng>`, vẫn giữ nguyên thuật ngữ chung như `"tàu container"`, `"tàu biển"`, `"tàu chở hàng"`, `"chuyến tàu"`, `"tàu container lạnh"`).
+     - Số hiệu tàu `IMO` (7 chữ số) và `MMSI` (9 chữ số).
+     - Mã nhận diện lô hàng thật: số vận đơn (`B/L`, `BL No`, `HBL`, `MBL`, `Vận đơn số`), số booking (`Booking No`, `BKG#`, `Số booking`), và số sê-ri container thật theo ISO 6346 (4 chữ + 7 số; không chặn thông số chung `40'HC`, `20ft`, `ISO 668`, `ISO 1496-2`).
+     - Thông tin khách hàng / hợp đồng / chi phí nội bộ NWL (`Hợp đồng số`, `Contract No`, `Khách hàng: <tên>`, `Customer: <tên>`, `Giá vốn nội bộ`, `Chi phí nội bộ`, `Lô hàng NWL`, `Invoice No` / `PO#` + mã số).
+     - PII cá nhân (email, số điện thoại cá nhân trong trường hiển thị) và secrets/tokens (`xoxb-`, `ghp_`, `PRIVATE KEY`, v.v.).
 6. Mọi con số phải có trong `sources` (≥3 nguồn có URL). Giá ghi rõ ngày + "giá tham khảo".
 
 ## `display` và `tts`
