@@ -39,6 +39,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import broll_registry  # noqa: E402
 import mix_broadcast_audio  # noqa: E402
+import opsec_guard  # noqa: E402
 import reel_spec  # noqa: E402
 import reel_v2  # noqa: E402
 import vieneu_tts_worker  # noqa: E402
@@ -246,7 +247,8 @@ def validate_preflight_spec(
     task_id: str,
     renderer: str,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Enforce `reel_spec.py` structure + `vn_tts_guard.py` strict Vietnamese TTS audit."""
+    """Enforce fail-closed `opsec_guard.py` + `reel_spec.py` + `vn_tts_guard.py`."""
+    opsec_guard.enforce_spec_opsec(spec)
     rid_arg = None if spec.get("reel_id") else task_id
     slides = spec.get("slides")
     has_blueprint_types = isinstance(slides, list) and any(
@@ -910,7 +912,9 @@ def run_instabox_render(
         sha_map = render_info.get("sha256_by_slide") or None
         media_used = broll_registry.extract_spec_media(sanitized_spec, sha256_by_slide=sha_map)
 
-        qa_result = vm_render_reel.run_qa_gate(video_mp4, duration_s, qa_json_path)
+        qa_spec_path = run_work_dir / "qa_sanitized_spec.json"
+        qa_spec_path.write_text(json.dumps(sanitized_spec, ensure_ascii=False), encoding="utf-8")
+        qa_result = vm_render_reel.run_qa_gate(video_mp4, duration_s, qa_json_path, spec_path=qa_spec_path)
         qa_pass = bool(qa_result.get("pass"))
         audio_lufs = qa_result.get("audio_lufs")
 

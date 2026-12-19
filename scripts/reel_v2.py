@@ -38,6 +38,7 @@ from display_format import (  # noqa: E402
     norm_vi,
     normalize_spec_display,
 )
+import opsec_guard  # noqa: E402
 
 SR = 24000
 FPS = 30
@@ -739,9 +740,11 @@ def cmd_build(a):
             print(f"WARN: _tpl_gz_b64 decode fallback: {e}")
 
     spec_disp, tm_disp = normalize_spec_display(spec, tm)
+    opsec_guard.enforce_spec_opsec(spec_disp)
     rich_spec, rich_match = _extract_rich_spec(html)
     if isinstance(rich_spec, dict):
         rich_spec, _ = normalize_spec_display(rich_spec)
+        opsec_guard.enforce_spec_opsec(rich_spec)
     active_slides = (
         rich_spec.get("slides")
         if isinstance(rich_spec, dict) and rich_spec.get("slides")

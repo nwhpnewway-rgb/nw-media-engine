@@ -23,9 +23,11 @@ import sys
 from pathlib import Path
 
 try:
+    import opsec_guard
     import vn_tts_guard
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import opsec_guard
     import vn_tts_guard
 
 BG_LIBRARY = [
@@ -97,6 +99,12 @@ def sanitize(raw, reel_id=None):
     warn = []
     if not isinstance(raw, dict):
         raise Reject("reel.json phải là một object JSON")
+
+    # Fail-closed OPSEC lint BEFORE key whitelisting so leaks in footer/credits/caption/slide/etc. are rejected
+    raw_opsec = opsec_guard.audit_spec(raw)
+    if not raw_opsec["pass"]:
+        raise Reject("OPSEC: " + " | ".join(raw_opsec["errors"][:4]))
+
     if raw.get("schema") != "nw-reel-v2":
         raise Reject('schema phải là "nw-reel-v2"')
     rid = reel_id or raw.get("reel_id", "")
@@ -343,11 +351,9 @@ def sanitize(raw, reel_id=None):
     if not (MIN_TTS_CHARS <= total_tts <= MAX_TTS_CHARS):
         raise Reject(f"tổng lời đọc {total_tts} ký tự, cần {MIN_TTS_CHARS}-{MAX_TTS_CHARS} (~60-140 giây)")
 
-    blob = json.dumps(out, ensure_ascii=False)
-    for pat in OPSEC_PATTERNS:
-        m = re.search(pat, blob)
-        if m:
-            raise Reject(f"OPSEC: phát hiện dấu hiệu tên tàu ({m.group(0)!r}) — xoá khỏi kịch bản")
+    san_opsec = opsec_guard.audit_spec(out)
+    if not san_opsec["pass"]:
+        raise Reject("OPSEC: " + " | ".join(san_opsec["errors"][:4]))
 
     # Broadcast v3.1: TPL_01 / TPL_02 / TPL_03 MUST use 100% motion video backgrounds (bg_video)
     tpl_eff = str(out.get("template_id") or raw.get("_template_id") or "").strip()

@@ -24,6 +24,12 @@ import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+try:
+    import opsec_guard
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import opsec_guard
+
 # ---------- Vietnamese Number-to-Words Helpers ----------
 
 DIGITS_VI = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
@@ -301,11 +307,9 @@ def audit_tts_line(tts: str, slide_idx: int, part_idx: int) -> Tuple[List[str], 
             f"{loc}: dùng 'phảy' thay vì {m_dec.group(0)!r} trong tts (vd: 'hai phảy bảy phần trăm') để OmniVoice phát âm rõ 100% không nuốt chữ"
         )
 
-    # 6. OPSEC
-    for pat_s in OPSEC_PATTERNS:
-        m = re.search(pat_s, tts)
-        if m:
-            errors.append(f"{loc}: OPSEC — phát hiện dấu hiệu tên tàu ({m.group(0)!r})")
+    # 6. OPSEC (fail-closed: real ocean carriers, vessel names, IMO/MMSI)
+    for finding in opsec_guard.audit_text(tts, field_path=f"{loc}.tts"):
+        errors.append(finding["message"])
 
     return errors, warnings
 
@@ -341,12 +345,13 @@ def audit_spec(spec: Dict[str, Any], require_geo: bool = True) -> Dict[str, Any]
                 elif vis_re.search(vis) and not tts_re.search(joined_tts):
                     warnings.append(f"slide[{si}]: nội dung thẻ nhắc địa danh {geo_name!r} nhưng tts chưa đọc tên địa danh")
 
-    # Also OPSEC scan full serialized spec
-    blob = json.dumps(spec, ensure_ascii=False)
-    for pat_s in OPSEC_PATTERNS:
-        m = re.search(pat_s, blob)
-        if m:
-            errors.append(f"OPSEC toàn kịch bản: phát hiện {m.group(0)!r}")
+    # Full fail-closed OPSEC audit across all display/metadata fields (footer, source_note, slides, etc.)
+    opsec_res = opsec_guard.audit_spec(spec)
+    for finding in opsec_res["findings"]:
+        # Avoid duplicate errors for slide[i].parts[j].tts already checked in audit_tts_line
+        if re.fullmatch(r"slides\[\d+\]\.parts\[\d+\]\.tts", str(finding.get("field") or "")):
+            continue
+        errors.append(finding["message"])
 
     return {
         "pass": len(errors) == 0,
@@ -386,6 +391,7 @@ def _run_self_tests() -> int:
     assert res["error_count"] >= 5, res
 
     good_spec = {
+        "source_note": opsec_guard.NEUTRAL_SOURCE_NOTE_VI,
         "slides": [
             {
                 "type": "stats",
@@ -393,8 +399,8 @@ def _run_self_tests() -> int:
                 "headline": "Lạch Huyện",
                 "parts": [
                     {
-                        "display": "Tại Hải Phòng, Lạch Huyện vốn 24.845 tỷ, đón tàu 12.000–18.000 TEU.",
-                        "tts": "Tại thành phố Hải Phòng, cảng Lạch Huyện tổng vốn hai mươi bốn ngàn, tám trăm bốn mươi lăm tỷ đồng, đón tàu từ mười hai ngàn, đến mười tám ngàn tiu.",
+                        "display": "Tại Hải Phòng, Lạch Huyện vốn 24.845 tỷ, đón tàu container 12.000–18.000 TEU.",
+                        "tts": "Tại thành phố Hải Phòng, cảng Lạch Huyện tổng vốn hai mươi bốn ngàn, tám trăm bốn mươi lăm tỷ đồng, đón tàu container từ mười hai ngàn, đến mười tám ngàn tiu.",
                     },
                     {
                         "display": "NPK 20-20-15 Ba Con Cò giảm 2,7% đạt 3/4 sản lượng.",
@@ -406,6 +412,14 @@ def _run_self_tests() -> int:
     }
     res_ok = audit_spec(good_spec, require_geo=True)
     assert res_ok["pass"], res_ok
+
+    bad_carrier = {
+        "source_note": "Source: Maersk Reefer Handbook",
+        "slides": good_spec["slides"],
+    }
+    res_carrier = audit_spec(bad_carrier, require_geo=False)
+    assert not res_carrier["pass"] and any("OPSEC" in e for e in res_carrier["errors"]), res_carrier
+
     print("VN_TTS_GUARD_SELF_TEST: ALL PASS")
     return 0
 

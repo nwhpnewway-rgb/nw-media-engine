@@ -1332,7 +1332,7 @@ def test_instabox_pillow_e2e_and_cli(work_dir: Path) -> None:
             "template_id": "TPL_04_LOGISTICS_KNOWLEDGE_2D",
             "title": "Thông số kỹ thuật Container bốn mươi phít cao",
             "bgm_mood": "news_cnn",
-            "source_note": "Tài liệu kỹ thuật nội bộ NEWWAY",
+            "source_note": "Nguồn: ISO 668 · ISO 1496-2 · Sổ tay Container Lạnh",
             "sources": [
                 {"name": "S1", "url": "https://example.com/a"},
                 {"name": "S2", "url": "https://example.com/b"},
@@ -2168,6 +2168,7 @@ def test_workflows_ssot() -> None:
     assert "workflow_dispatch" in nw_wf
     assert "Code & Templates SSOT" in nw_wf
     assert "test_vm_pipeline.py" in ci_wf and "pull_request" in ci_wf
+    assert "scripts/opsec_guard.py --scan-repo" in ci_wf
     print("PASS test_workflows_ssot")
 
 
